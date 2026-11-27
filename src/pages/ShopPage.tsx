@@ -1,0 +1,122 @@
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import ProductCard from '../components/ProductCard'
+import { useLanguage } from '../context/LanguageContext'
+import { CATS, IMGS, P, type Product } from '../data/products'
+
+const DIETS = ['No added sugar', 'Vegan', 'Baked not fried', 'Whole grain', 'Real fruit']
+const MAX = 60
+const SORTERS: Record<string, (a: Product, b: Product) => number> = {
+  pop: (a, b) => b.reviews - a.reviews,
+  rate: (a, b) => b.rating - a.rating,
+  low: (a, b) => a.price - b.price,
+  high: (a, b) => b.price - a.price,
+}
+
+// Filters live in the URL (?cat=&diet=&q=&max=&sort=), so links and Back work.
+export default function ShopPage() {
+  const { t } = useLanguage()
+  const [params, setParams] = useSearchParams()
+  const [open, setOpen] = useState(false)
+
+  const cats = params.getAll('cat').filter(c => CATS.some(x => x.k === c))
+  const diets = params.getAll('diet')
+  const q = params.get('q') ?? ''
+  const max = Number(params.get('max')) || MAX
+  const sort = SORTERS[params.get('sort') ?? ''] ? params.get('sort')! : 'pop'
+
+  const update = (change: (p: URLSearchParams) => void) => {
+    const next = new URLSearchParams(params)
+    change(next)
+    setParams(next, { replace: true })
+  }
+  const toggle = (key: string, value: string) =>
+    update(p => (p.has(key, value) ? p.delete(key, value) : p.append(key, value)))
+  const clear = () => update(p => ['cat', 'diet', 'q', 'max'].forEach(k => p.delete(k)))
+
+  const list = P.filter(
+    p =>
+      (!cats.length || cats.includes(p.cat)) &&
+      diets.every(d => p.tags.includes(d)) &&
+      p.price <= max &&
+      (!q || [p.name, p.ar, p.flavour, p.catName, p.mascot].join(' ').toLowerCase().includes(q.toLowerCase())),
+  ).sort(SORTERS[sort])
+
+  const pills = [
+    ...cats.map(c => ({ label: CATS.find(x => x.k === c)!.n, remove: () => toggle('cat', c) })),
+    ...diets.map(d => ({ label: d, remove: () => toggle('diet', d) })),
+    ...(q ? [{ label: `“${q}”`, remove: () => update(p => p.delete('q')) }] : []),
+    ...(max < MAX ? [{ label: `Up to AED ${max}`, remove: () => update(p => p.delete('max')) }] : []),
+  ]
+  const title = cats.length === 1 ? CATS.find(x => x.k === cats[0])!.n : q ? 'Search results' : t('all_snacks')
+
+  return (
+    <>
+      <div className="wrap page-title">
+        <div className="crumbs"><Link to="/">Home</Link> › Shop</div>
+        <h1>{title}</h1>
+      </div>
+      <div className="wrap shop">
+        <aside className={open ? 'filters open' : 'filters'} aria-label="Filters">
+          <div>
+            <h4>Snack type</h4>
+            {CATS.map(c => (
+              <label key={c.k}>
+                <input type="checkbox" checked={cats.includes(c.k)} onChange={() => toggle('cat', c.k)} /> {c.n}
+                <span className="n">{P.filter(p => p.cat === c.k).length}</span>
+              </label>
+            ))}
+          </div>
+          <div>
+            <h4>Good to know</h4>
+            {DIETS.map(d => (
+              <label key={d}>
+                <input type="checkbox" checked={diets.includes(d)} onChange={() => toggle('diet', d)} /> {d}
+                <span className="n">{P.filter(p => p.tags.includes(d)).length}</span>
+              </label>
+            ))}
+          </div>
+          <div>
+            <h4>Price per pouch</h4>
+            <input type="range" min="8" max={MAX} step="1" value={max} aria-label="Maximum price" onChange={e => update(p => p.set('max', e.target.value))} />
+            <div className="hint">Up to <b>AED {max}</b></div>
+          </div>
+          <div>
+            <h4>Age</h4>
+            <label><input type="checkbox" checked disabled /> 1 year +</label>
+            <label><input type="checkbox" checked disabled /> 3 years +</label>
+          </div>
+          <button className="btn ghost" onClick={clear}>Clear filters</button>
+        </aside>
+        <div style={{ minWidth: 0 }}>
+          <div className="toolbar">
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              <button className="btn ghost fbtn" style={{ padding: '8px 16px', fontSize: 15 }} onClick={() => setOpen(o => !o)} aria-expanded={open}>Filters</button>
+              <span className="hint"><b>{list.length}</b> of {P.length} snacks</span>
+              <div className="pills">{pills.map(p => <button key={p.label} className="pill" onClick={p.remove}>{p.label} ✕</button>)}</div>
+            </div>
+            <label className="hint">
+              Sort{' '}
+              <select value={sort} aria-label="Sort products" onChange={e => update(p => p.set('sort', e.target.value))}>
+                <option value="pop">Most popular</option>
+                <option value="rate">Top rated</option>
+                <option value="low">Price: low to high</option>
+                <option value="high">Price: high to low</option>
+              </select>
+            </label>
+          </div>
+          {list.length ? (
+            <div className="grid">{list.map(p => <ProductCard key={p.id} product={p} />)}</div>
+          ) : (
+            <div className="empty">
+              <img src={IMGS['m-elephant.jpg']} alt="" />
+              <h3>No snacks match that</h3>
+              <p className="hint">Try removing a filter or searching for “mango”, “lion” or “crackers”.</p>
+              <button className="btn green" onClick={clear}>Clear filters</button>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  )
+}
