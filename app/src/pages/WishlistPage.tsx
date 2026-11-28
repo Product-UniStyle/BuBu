@@ -1,13 +1,15 @@
 import { Link } from 'react-router-dom'
 import ProductCard from '../components/ProductCard'
 import { useAuth } from '../context/AuthContext'
+import { useProducts } from '../context/ProductsContext'
 import { useWishlist } from '../context/WishlistContext'
-import { IMGS, byId } from '../data/products'
+import { IMGS } from '../data/products'
 
 export default function WishlistPage() {
   const { wish } = useWishlist()
   const { user } = useAuth()
-  const list = wish.map(byId).filter(p => p !== undefined)
+  const { products } = useProducts()
+  const list = wish.map(slug => products.find(p => p.slug === slug)).filter(p => p !== undefined)
 
   return (
     <>
@@ -17,7 +19,7 @@ export default function WishlistPage() {
       </div>
       <div className="wrap" style={{ paddingBottom: 60 }}>
         {list.length ? (
-          <div className="grid">{list.map(p => <ProductCard key={p.id} product={p} />)}</div>
+          <div className="grid">{list.map(p => <ProductCard key={p.slug} product={p} />)}</div>
         ) : (
           <div className="empty">
             <img src={IMGS['m-giraffe.jpg']} alt="" />

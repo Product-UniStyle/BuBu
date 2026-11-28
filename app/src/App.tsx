@@ -3,7 +3,7 @@ import { HashRouter, Route, Routes, useLocation } from 'react-router-dom'
 import Footer from './components/Footer'
 import Header from './components/Header'
 import { ToastProvider } from './components/Toast'
-import { byId } from './data/products'
+import { useProducts } from './context/ProductsContext'
 import AboutPage from './pages/AboutPage'
 import AccountPage from './pages/AccountPage'
 import CartPage from './pages/CartPage'
@@ -18,15 +18,27 @@ import NotFoundPage from './pages/NotFoundPage'
 import ProductPage from './pages/ProductPage'
 import ShopPage from './pages/ShopPage'
 import WishlistPage from './pages/WishlistPage'
+import { AdminProvider } from './pages/admin/AdminContext'
+import AdminPage from './pages/admin/AdminPage'
 
 function PageEffects() {
   const { pathname } = useLocation()
+  const { products } = useProducts()
   useEffect(() => {
     window.scrollTo(0, 0)
-    const product = byId(pathname.replace('/product/', ''))
+    const slug = pathname.startsWith('/product/') ? pathname.replace('/product/', '') : ''
+    const product = products.find(p => p.slug === slug)
     document.title = (product ? product.name + ' · ' : '') + 'BUBU Snacks'
-  }, [pathname])
+  }, [pathname, products])
   return null
+}
+
+function AdminRoute() {
+  return (
+    <AdminProvider>
+      <AdminPage />
+    </AdminProvider>
+  )
 }
 
 export default function App() {
@@ -34,13 +46,12 @@ export default function App() {
     <HashRouter>
       <ToastProvider>
         <PageEffects />
-        <div className="mock-note"><div className="wrap"><span>Mock design for review. Prices, nutrition, claims and copy are placeholders.</span></div></div>
         <Header />
         <main>
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/shop" element={<ShopPage />} />
-            <Route path="/product/:id" element={<ProductPage />} />
+            <Route path="/product/:slug" element={<ProductPage />} />
             <Route path="/lunchbox" element={<LunchboxPage />} />
             <Route path="/cart" element={<CartPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
@@ -54,6 +65,7 @@ export default function App() {
             <Route path="/returns" element={<LegalPage key="returns" page="returns" />} />
             <Route path="/privacy" element={<LegalPage key="privacy" page="privacy" />} />
             <Route path="/terms" element={<LegalPage key="terms" page="terms" />} />
+            <Route path="/admin" element={<AdminRoute />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </main>

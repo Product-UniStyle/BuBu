@@ -2,12 +2,19 @@ import { Link } from 'react-router-dom'
 import OrderSummary from '../components/OrderSummary'
 import { useCart } from '../context/CartContext'
 import { useLanguage } from '../context/LanguageContext'
-import { IMGS, byId, packsFor, unit } from '../data/products'
+import { useProducts } from '../context/ProductsContext'
+import { IMGS } from '../data/products'
+import { packFor } from '../lib/api'
 import { aed } from '../lib/pricing'
 
 export default function CartPage() {
   const { cart, totals, changeQty, removeLine } = useCart()
+  const { products, loading } = useProducts()
   const { productName } = useLanguage()
+
+  if (loading && !products.length) {
+    return <div className="wrap page-title"><h1>Your bag</h1><p className="hint">Loading your bag…</p></div>
+  }
 
   if (!cart.length) {
     return (
@@ -41,21 +48,22 @@ export default function CartPage() {
             <div className="bar"><i style={{ width: `${Math.min(100, (paid / 75) * 100)}%` }} /></div>
           </div>
           {cart.map((line, i) => {
-            const p = byId(line.id)!
-            const pack = packsFor(p).find(x => x.k === line.pack) ?? packsFor(p)[0]
+            const product = products.find(p => p.slug === line.slug)
+            if (!product) return null
+            const pack = packFor(product, line.packKey)
             return (
-              <div className="line" key={`${line.id}-${line.pack}`}>
-                <img src={IMGS[p.img]} alt={p.name} />
+              <div className="line" key={`${line.slug}-${line.packKey}`}>
+                <img src={product.img} alt={product.name} />
                 <div style={{ minWidth: 0 }}>
-                  <h3><Link to={`/product/${p.id}`} style={{ textDecoration: 'none' }}>{productName(p)}</Link></h3>
+                  <h3><Link to={`/product/${product.slug}`} style={{ textDecoration: 'none' }}>{productName(product)}</Link></h3>
                   <div className="sub">{pack.l} · {pack.s}</div>
                   <button className="rm" onClick={() => removeLine(i)}>Remove</button>
                 </div>
                 <div className="end">
-                  <span className="price" style={{ fontSize: 18 }}>{aed(unit(p, line.pack) * line.q)}</span>
+                  <span className="price" style={{ fontSize: 18 }}>{aed(pack.price * line.qty)}</span>
                   <div className="qty">
                     <button onClick={() => changeQty(i, -1)} aria-label="Fewer">−</button>
-                    <span>{line.q}</span>
+                    <span>{line.qty}</span>
                     <button onClick={() => changeQty(i, 1)} aria-label="More">+</button>
                   </div>
                 </div>

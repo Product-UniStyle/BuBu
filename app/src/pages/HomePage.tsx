@@ -3,10 +3,14 @@ import { Link } from 'react-router-dom'
 import CloudEdge from '../components/CloudEdge'
 import ProductCard from '../components/ProductCard'
 import { useLanguage } from '../context/LanguageContext'
-import { CATS, CREW, IMGS, P } from '../data/products'
+import { useProducts } from '../context/ProductsContext'
+import { CATS, CREW, IMGS } from '../data/products'
+import { aed } from '../lib/pricing'
 
 export default function HomePage() {
   const { t } = useLanguage()
+  const { products, loading, error, reload } = useProducts()
+  const lunchbox = products.find(p => p.slug === 'lunchbox')
 
   return (
     <>
@@ -58,7 +62,19 @@ export default function HomePage() {
             <div><h2>{t('best')}</h2><p>{t('bestp')}</p></div>
             <Link className="link" to="/shop">{t('viewall')} →</Link>
           </div>
-          <div className="grid">{P.filter(p => p.best).map(p => <ProductCard key={p.id} product={p} />)}</div>
+          {loading && <p className="hint">Loading snacks…</p>}
+          {error && (
+            <div className="panel">
+              <b>We could not load the snacks.</b>
+              <p className="hint">{error}</p>
+              <button className="btn ghost" onClick={reload}>Try again</button>
+            </div>
+          )}
+          {!loading && !error && (
+            <div className="grid">
+              {products.filter(p => p.best).map(p => <ProductCard key={p.slug} product={p} />)}
+            </div>
+          )}
         </div>
       </section>
 
@@ -69,7 +85,9 @@ export default function HomePage() {
               <h2>The 5-Day Lunchbox Multipack</h2>
               <p>One snack for every school day. Pack it on Sunday night and forget about it until Friday.</p>
               <div className="days">{['MON', 'TUE', 'WED', 'THU', 'FRI'].map(d => <span key={d}>{d}</span>)}</div>
-              <Link className="btn primary" to="/product/lunchbox">Shop the multipack · AED 39</Link>
+              <Link className="btn primary" to="/product/lunchbox">
+                Shop the multipack{lunchbox ? ` · ${aed(lunchbox.price)}` : ''}
+              </Link>
             </div>
             <img src={IMGS['lunchbox.jpg']} alt="BUBU 5-Day Lunchbox Multipack box" />
           </div>
@@ -106,10 +124,14 @@ export default function HomePage() {
       <section className="band" style={{ paddingTop: 0 }}>
         <div className="wrap">
           <div className="sec-head">
-            <div><h2>All snacks</h2><p>The full BUBU range, 6 snacks and growing.</p></div>
+            <div><h2>All snacks</h2><p>The full BUBU range, {products.length || 6} snacks and growing.</p></div>
             <Link className="link" to="/shop">Open shop →</Link>
           </div>
-          <div className="grid">{P.filter(p => !p.best).map(p => <ProductCard key={p.id} product={p} />)}</div>
+          {!loading && !error && (
+            <div className="grid">
+              {products.filter(p => !p.best).map(p => <ProductCard key={p.slug} product={p} />)}
+            </div>
+          )}
         </div>
       </section>
     </>

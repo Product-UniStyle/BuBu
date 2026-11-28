@@ -1,0 +1,43 @@
+.admin { padding-block: 24px 60px; }
+.admin-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.admin-top h1 { font-size: clamp(28px, 4vw, 40px); }
+.admin-top .hint { margin: 4px 0 0; }
+.admin-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 18px 0; }
+.admin-tabs button { border: 2px solid var(--line); background: var(--paper); color: var(--leaf-dk); border-radius: 999px; padding: 8px 16px; font-weight: 800; cursor: pointer; }
+.admin-tabs button.on { background: var(--leaf); border-color: var(--leaf); color: #fff; }
+.admin-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.admin-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.admin-table { width: 100%; border-collapse: collapse; background: var(--paper); border-radius: var(--r-md); overflow: hidden; }
+.admin-table th, .admin-table td { padding: 10px 12px; text-align: start; border-bottom: 1px solid var(--line); vertical-align: middle; font-size: 15px; }
+.admin-table th { background: #fdf3e3; font-family: var(--display); color: var(--leaf-dk); }
+.admin-table img { width: 46px; height: 56px; object-fit: cover; border-radius: 8px; }
+.admin-table .num { font-variant-numeric: tabular-nums; }
+.admin-scroll { overflow-x: auto; }
+.admin-note { font-size: 13px; color: var(--ink-soft); }
+.admin-pill { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 800; background: #eef8ea; color: var(--leaf-dk); }
+.admin-pill.warn { background: #ffe8d6; color: #8a3b00; }
+.admin-pill.off { background: #f3e6cf; color: #6b5a3a; }
+.admin-pack { display: grid; grid-template-columns: 70px 1.4fr 1fr 80px 100px 100px 36px; gap: 6px; align-items: end; margin-bottom: 8px; }
+.admin-pack .field label { font-size: 12px; }
+.admin-pack input { padding: 7px 9px; }
+.admin-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.admin-form-grid .full { grid-column: 1 / -1; }
+.admin-thumbs { display: flex; gap: 8px; flex-wrap: wrap; }
+.admin-thumbs figure { margin: 0; position: relative; }
+.admin-thumbs img { width: 76px; height: 92px; object-fit: cover; border-radius: 10px; border: 2px solid var(--line); }
+.admin-thumbs button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: var(--berry); color: #fff; cursor: pointer; font-weight: 800; line-height: 1; }
+.admin select { border: 2px solid var(--line); border-radius: 999px; background-color: var(--paper); color: var(--leaf-dk); font-family: var(--display); font-weight: 700; padding-block: 8px; padding-inline: 14px 36px; }
+.admin select:hover { border-color: var(--leaf); }
+.admin select:disabled { opacity: .55; cursor: not-allowed; }
+.admin .field select { border-radius: var(--r-sm); background-color: var(--cream); padding-block: 10px; padding-inline: 12px 36px; font-family: var(--body); font-weight: 600; }
+.admin-bar > label.hint { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+.filefield { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.filefield-pick { padding: 9px 18px; font-size: 15px; cursor: pointer; }
+.filefield-name { font-size: 14px; font-weight: 700; color: var(--ink-soft); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filefield-name.empty { font-weight: 600; color: #a2957f; }
+.filefield-clear { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); background: var(--paper); color: var(--berry); font-weight: 800; line-height: 1; cursor: pointer; }
+.filefield-clear:hover { border-color: var(--berry); }
+@media (max-width: 820px) {
+  .admin-form-grid { grid-template-columns: 1fr; }
+  .admin-pack { grid-template-columns: 1fr 1fr; }
+}

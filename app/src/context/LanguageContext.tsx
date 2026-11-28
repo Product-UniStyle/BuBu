@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useEffect, type ReactNode } from 'react'
-import type { Product } from '../data/products'
+import type { Product } from '../lib/api'
 import { T, type Lang } from '../data/translations'
 import { useStored } from '../lib/useStored'
 

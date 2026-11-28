@@ -2,12 +2,16 @@ import { Link } from 'react-router-dom'
 import CloudEdge from '../components/CloudEdge'
 import ProductCard from '../components/ProductCard'
 import { useShopActions } from '../components/useShopActions'
-import { IMGS, P } from '../data/products'
+import { useProducts } from '../context/ProductsContext'
+import { IMGS } from '../data/products'
+import { aed } from '../lib/pricing'
 
 const DAYS = ['MON · Dino', 'TUE · Lions', 'WED · Stars', 'THU · Animals', 'FRI · Letters']
 
 export default function LunchboxPage() {
   const { add } = useShopActions()
+  const { products } = useProducts()
+  const lunchbox = products.find(p => p.slug === 'lunchbox')
 
   return (
     <>
@@ -18,7 +22,9 @@ export default function LunchboxPage() {
             <p className="lead" style={{ color: '#eafaff' }}>Five different BUBU snacks, one for each school day. Every pack is nut free and sized for small hands.</p>
             <div className="days">{DAYS.map(d => <span key={d}>{d}</span>)}</div>
             <div className="ctas">
-              <button className="btn primary" onClick={() => add('lunchbox')}>Add multipack · AED 39</button>
+              <button className="btn primary" onClick={() => add('lunchbox')} disabled={!lunchbox || lunchbox.stock <= 0}>
+                Add multipack{lunchbox ? ` · ${aed(lunchbox.price)}` : ''}
+              </button>
               <Link className="btn ghost" to="/product/lunchbox">See details</Link>
             </div>
           </div>
@@ -31,7 +37,7 @@ export default function LunchboxPage() {
       <section className="band">
         <div className="wrap">
           <div className="sec-head"><h2>Or mix your own</h2><p>Pick any pouches for the week.</p></div>
-          <div className="grid">{P.filter(p => p.id !== 'lunchbox').map(p => <ProductCard key={p.id} product={p} />)}</div>
+          <div className="grid">{products.filter(p => p.slug !== 'lunchbox').map(p => <ProductCard key={p.slug} product={p} />)}</div>
         </div>
       </section>
     </>

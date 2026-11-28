@@ -1,18 +1,38 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, type ReactNode } from 'react'
-import { byId } from '../data/products'
+import { createContext, useContext, useEffect, type ReactNode } from 'react'
+import { api } from '../lib/api'
 import { useStored } from '../lib/useStored'
+import { useAuth } from './AuthContext'
 
-type WishlistValue = { wish: string[]; toggleWish: (id: string) => void }
+type WishlistValue = { wish: string[]; toggleWish: (slug: string) => void }
 
 const WishlistContext = createContext<WishlistValue | null>(null)
 
-const isWish = (v: unknown) => Array.isArray(v) && v.every(id => byId(id))
+const isWish = (v: unknown) => Array.isArray(v) && v.every(id => typeof id === 'string')
 
 export function WishlistProvider({ children }: { children: ReactNode }) {
+  const { token } = useAuth()
   const [wish, setWish] = useStored<string[]>('bubu-wish', [], isWish)
-  const toggleWish = (id: string) =>
-    setWish(w => (w.includes(id) ? w.filter(x => x !== id) : [...w, id]))
+
+  // Signed-in customers keep the list on their account; guests keep it on the device.
+  useEffect(() => {
+    if (!token) return
+    let alive = true
+    api.wishlist(token)
+      .then(res => { if (alive) setWish(res.slugs) })
+      .catch(() => { /* keep the local list */ })
+    return () => { alive = false }
+  }, [token, setWish])
+
+  const toggleWish = (slug: string) => {
+    setWish(w => (w.includes(slug) ? w.filter(x => x !== slug) : [...w, slug]))
+    if (token) {
+      api.toggleWishlist(token, slug)
+        .then(res => setWish(res.slugs))
+        .catch(() => { /* local toggle already applied */ })
+    }
+  }
+
   return <WishlistContext value={{ wish, toggleWish }}>{children}</WishlistContext>
 }
 

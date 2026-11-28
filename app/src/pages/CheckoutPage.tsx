@@ -7,17 +7,15 @@ import { aed } from '../lib/pricing'
 import CartPage from './CartPage'
 
 const EMIRATES = ['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Ras Al Khaimah', 'Fujairah', 'Umm Al Quwain']
-const PAYMENTS = [
-  ['card', 'Credit or debit card', 'Visa, Mastercard. Secure card page opens next (mock).'],
-  ['apple', 'Apple Pay', 'Pay with Face ID on iPhone (mock).'],
-  ['cod', 'Cash on delivery', 'AED 5 COD fee may apply.'],
-]
 
 export default function CheckoutPage() {
   const { cart, totals, address, setAddress, placeOrder } = useCart()
   const { user } = useAuth()
   const navigate = useNavigate()
   const [step, setStep] = useState(2)
+  const [email, setEmail] = useState(user?.email ?? '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
 
   if (!cart.length) return <CartPage />
 
@@ -32,10 +30,19 @@ export default function CheckoutPage() {
     setStep(3)
     window.scrollTo(0, 0)
   }
-  const pay = (e: FormEvent<HTMLFormElement>) => {
+
+  const pay = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    placeOrder()
-    navigate('/confirm')
+    setBusy(true)
+    setError('')
+    try {
+      await placeOrder(email)
+      navigate('/confirm')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not place the order')
+    } finally {
+      setBusy(false)
+    }
   }
   const a: Partial<Address> = address ?? {}
 
@@ -61,7 +68,7 @@ export default function CheckoutPage() {
             <form className="panel" onSubmit={saveAddress}>
               <h3>Delivery address</h3>
               <div className="form">
-                <div className="field"><label htmlFor="a-name">Full name</label><input id="a-name" name="name" required defaultValue={a.name ?? (user ? `${user.first} ${user.last}`.trim() : '')} placeholder="Sara Ahmed" /></div>
+                <div className="field"><label htmlFor="a-name">Full name</label><input id="a-name" name="name" required defaultValue={a.name ?? (user ? `${user.firstName} ${user.lastName}`.trim() : '')} placeholder="Sara Ahmed" /></div>
                 <div className="field"><label htmlFor="a-phone">Mobile number</label><input id="a-phone" name="phone" type="tel" required defaultValue={a.phone} placeholder="+971 50 123 4567" /></div>
                 <div className="field">
                   <label htmlFor="a-emirate">Emirate</label>
@@ -82,14 +89,21 @@ export default function CheckoutPage() {
               </div>
               <form className="panel" onSubmit={pay}>
                 <h3>Payment</h3>
+                {!user && (
+                  <div className="field" style={{ marginBottom: 14 }}>
+                    <label htmlFor="c-email">Email for the receipt</label>
+                    <input id="c-email" type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" />
+                  </div>
+                )}
                 <div className="paym">
-                  {PAYMENTS.map(([value, label, note], i) => (
-                    <label key={value}>
-                      <input type="radio" name="pm" value={value} defaultChecked={i === 0} /> <span>{label}<small>{note}</small></span>
-                    </label>
-                  ))}
+                  <label>
+                    <input type="radio" name="pm" value="cod" defaultChecked readOnly /> <span>Cash on delivery<small>Pay the driver when your snacks arrive. AED 5 fee.</small></span>
+                  </label>
                 </div>
-                <button className="btn primary block" style={{ marginTop: 18 }}>Place order · {aed(totals.total)}</button>
+                {error && <div className="err" role="alert" style={{ marginTop: 12 }}>{error}</div>}
+                <button className="btn primary block" style={{ marginTop: 18 }} disabled={busy}>
+                  {busy ? 'Placing order…' : `Place order · ${aed(totals.total)}`}
+                </button>
               </form>
             </>
           )}

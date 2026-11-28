@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import ProductCard from '../components/ProductCard'
 import { useLanguage } from '../context/LanguageContext'
-import { CATS, IMGS, P, type Product } from '../data/products'
+import { useProducts } from '../context/ProductsContext'
+import { CATS, IMGS } from '../data/products'
+import type { Product } from '../lib/api'
 
 const DIETS = ['No added sugar', 'Vegan', 'Baked not fried', 'Whole grain', 'Real fruit']
 const MAX = 60
 const SORTERS: Record<string, (a: Product, b: Product) => number> = {
-  pop: (a, b) => b.reviews - a.reviews,
-  rate: (a, b) => b.rating - a.rating,
+  pop: (a, b) => Number(b.best) - Number(a.best),
   low: (a, b) => a.price - b.price,
   high: (a, b) => b.price - a.price,
 }
@@ -16,6 +17,7 @@ const SORTERS: Record<string, (a: Product, b: Product) => number> = {
 // Filters live in the URL (?cat=&diet=&q=&max=&sort=), so links and Back work.
 export default function ShopPage() {
   const { t } = useLanguage()
+  const { products, loading, error, reload } = useProducts()
   const [params, setParams] = useSearchParams()
   const [open, setOpen] = useState(false)
 
@@ -34,7 +36,7 @@ export default function ShopPage() {
     update(p => (p.has(key, value) ? p.delete(key, value) : p.append(key, value)))
   const clear = () => update(p => ['cat', 'diet', 'q', 'max'].forEach(k => p.delete(k)))
 
-  const list = P.filter(
+  const list = products.filter(
     p =>
       (!cats.length || cats.includes(p.cat)) &&
       diets.every(d => p.tags.includes(d)) &&
@@ -63,7 +65,7 @@ export default function ShopPage() {
             {CATS.map(c => (
               <label key={c.k}>
                 <input type="checkbox" checked={cats.includes(c.k)} onChange={() => toggle('cat', c.k)} /> {c.n}
-                <span className="n">{P.filter(p => p.cat === c.k).length}</span>
+                <span className="n">{products.filter(p => p.cat === c.k).length}</span>
               </label>
             ))}
           </div>
@@ -72,7 +74,7 @@ export default function ShopPage() {
             {DIETS.map(d => (
               <label key={d}>
                 <input type="checkbox" checked={diets.includes(d)} onChange={() => toggle('diet', d)} /> {d}
-                <span className="n">{P.filter(p => p.tags.includes(d)).length}</span>
+                <span className="n">{products.filter(p => p.tags.includes(d)).length}</span>
               </label>
             ))}
           </div>
@@ -92,22 +94,30 @@ export default function ShopPage() {
           <div className="toolbar">
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               <button className="btn ghost fbtn" style={{ padding: '8px 16px', fontSize: 15 }} onClick={() => setOpen(o => !o)} aria-expanded={open}>Filters</button>
-              <span className="hint"><b>{list.length}</b> of {P.length} snacks</span>
+              <span className="hint"><b>{list.length}</b> of {products.length} snacks</span>
               <div className="pills">{pills.map(p => <button key={p.label} className="pill" onClick={p.remove}>{p.label} ✕</button>)}</div>
             </div>
             <label className="hint">
               Sort{' '}
               <select value={sort} aria-label="Sort products" onChange={e => update(p => p.set('sort', e.target.value))}>
-                <option value="pop">Most popular</option>
-                <option value="rate">Top rated</option>
+                <option value="pop">Featured</option>
                 <option value="low">Price: low to high</option>
                 <option value="high">Price: high to low</option>
               </select>
             </label>
           </div>
-          {list.length ? (
-            <div className="grid">{list.map(p => <ProductCard key={p.id} product={p} />)}</div>
-          ) : (
+          {loading && <p className="hint">Loading snacks…</p>}
+          {error && (
+            <div className="panel">
+              <b>We could not load the snacks.</b>
+              <p className="hint">{error}</p>
+              <button className="btn ghost" onClick={reload}>Try again</button>
+            </div>
+          )}
+          {!loading && !error && list.length > 0 && (
+            <div className="grid">{list.map(p => <ProductCard key={p.slug} product={p} />)}</div>
+          )}
+          {!loading && !error && list.length === 0 && (
             <div className="empty">
               <img src={IMGS['m-elephant.jpg']} alt="" />
               <h3>No snacks match that</h3>
