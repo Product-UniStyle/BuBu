@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import CloudEdge from '../components/CloudEdge'
 import ProductCard from '../components/ProductCard'
@@ -7,10 +7,67 @@ import { useProducts } from '../context/ProductsContext'
 import { CATS, CREW, IMGS } from '../data/products'
 import { aed } from '../lib/pricing'
 
+const REASONS = [
+  {
+    t: 'Healthy, from the first bite',
+    p: 'Fruit bites start with real fruit purée, not syrup. You get the fibre and vitamins of fruit in a shape kids actually want to eat.',
+    tags: ['Real fruit', 'Natural fibre', 'Vitamin C'],
+    img: 'm-dino.jpg',
+    c: 'var(--smile)',
+  },
+  {
+    t: 'Certified organic ingredients',
+    p: 'Organic mangoes, berries and dates, plus organic whole wheat and oats. Grown without synthetic pesticides.',
+    tags: ['Organic fruit', 'Organic grains', 'Non-GMO'],
+    img: 'm-giraffe.jpg',
+    c: 'var(--leaf)',
+  },
+  {
+    t: 'No added sugar, ever',
+    p: 'Our fruit snacks are sweetened only by the fruit itself. No refined sugar, no glucose syrup, no sweeteners.',
+    tags: ['0 g added sugar', 'No sweeteners'],
+    img: 'm-lion.jpg',
+    c: 'var(--berry)',
+  },
+  {
+    t: 'Made for a balanced diet',
+    p: 'Each pack is a kid-sized portion of 70 to 90 kcal. Crackers bring whole grains for steady energy, fruit bites cover a fruit serving.',
+    tags: ['Portion controlled', 'Whole grain', 'Steady energy'],
+    img: 'm-elephant.jpg',
+    c: 'var(--lilac)',
+  },
+  {
+    t: 'Clean, simple labels',
+    p: 'Five ingredients or fewer in most packs, all ones you can read. No artificial colours, flavours or preservatives.',
+    tags: ['No artificial colours', 'No preservatives'],
+    img: 'm-star.jpg',
+    c: 'var(--sky)',
+  },
+  {
+    t: 'Safe for school and every family',
+    p: 'Nut free for school lunchboxes, halal certified, and clearly labelled for allergens in English and Arabic.',
+    tags: ['Nut free', 'Halal', 'Bilingual labels'],
+    img: 'm-bear.jpg',
+    c: 'var(--sun)',
+  },
+]
+
+// The hero text stays put; only this pouch trio swaps, on a timer.
+const HERO_SETS = [
+  [IMGS['dino.jpg'], IMGS['lion.jpg'], IMGS['animal.jpg']],
+  [IMGS['star.jpg'], IMGS['letters.jpg'], IMGS['lunchbox.jpg']],
+]
+
 export default function HomePage() {
   const { t } = useLanguage()
   const { products, loading, error, reload } = useProducts()
   const lunchbox = products.find(p => p.slug === 'lunchbox')
+  const [heroSet, setHeroSet] = useState(0)
+
+  useEffect(() => {
+    const id = setInterval(() => setHeroSet(n => (n + 1) % HERO_SETS.length), 5000)
+    return () => clearInterval(id)
+  }, [])
 
   return (
     <>
@@ -29,10 +86,8 @@ export default function HomePage() {
               <span className="chip">Free UAE delivery over AED 75</span>
             </div>
           </div>
-          <div className="hero-art" aria-hidden="true">
-            <img src={IMGS['dino.jpg']} alt="" />
-            <img src={IMGS['lion.jpg']} alt="" />
-            <img src={IMGS['animal.jpg']} alt="" />
+          <div className="hero-art" aria-hidden="true" key={heroSet}>
+            {HERO_SETS[heroSet].map(src => <img key={src} src={src} alt="" />)}
           </div>
         </div>
         <CloudEdge />
@@ -109,19 +164,42 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="band">
+      <section className="whyb">
         <div className="wrap">
-          <div className="sec-head"><div><h2>Why parents pick BUBU</h2></div></div>
-          <div className="why">
-            <div><i>🥭</i><h3>Real fruit first</h3><p>Fruit bites start with fruit purée, not syrup.</p></div>
-            <div><i>🌾</i><h3>Baked, not fried</h3><p>Crackers made with whole wheat and oats.</p></div>
-            <div><i>🎒</i><h3>School-safe</h3><p>Nut free and portioned for small lunchboxes.</p></div>
-            <div><i>🇦🇪</i><h3>Bilingual packs</h3><p>English and Arabic on every pouch.</p></div>
+          <span className="eyebrow">The BUBU promise</span>
+          <h2>Why are parents buying <em>BUBU?</em></h2>
+          <p className="intro">
+            Because a snack should do more than stop the “I’m hungry!” It should be part of a healthy, balanced day.
+            Every BUBU pouch is made with organic fruit and whole grains, no added sugar, and nothing artificial, in a
+            portion sized for little tummies.
+          </p>
+          <div className="stats">
+            <div className="stat"><b>0 g</b><span>added sugar in fruit snacks</span></div>
+            <div className="stat"><b>100%</b><span>organic fruit</span></div>
+            <div className="stat"><b>0</b><span>artificial colours, flavours or preservatives</span></div>
+            <div className="stat"><b>70–90</b><span>kcal per kid-sized pack</span></div>
+          </div>
+          <div className="reasons">
+            {REASONS.map((r, n) => (
+              <article className="reason" key={r.t} style={{ '--rc': r.c } as CSSProperties}>
+                <div className="band-top">
+                  <span className="num">{String(n + 1).padStart(2, '0')}</span>
+                  <img src={IMGS[r.img]} alt="" />
+                </div>
+                <h3>{r.t}</h3>
+                <p>{r.p}</p>
+                <ul>{r.tags.map(tag => <li key={tag}>{tag}</li>)}</ul>
+              </article>
+            ))}
+          </div>
+          <div className="cta">
+            <Link className="btn sun" to="/shop">Shop healthy snacks</Link>
+            <Link className="btn outline-w" to="/about">Read why BUBU matters</Link>
           </div>
         </div>
       </section>
 
-      <section className="band" style={{ paddingTop: 0 }}>
+      <section className="band">
         <div className="wrap">
           <div className="sec-head">
             <div><h2>All snacks</h2><p>The full BUBU range, {products.length || 6} snacks and growing.</p></div>
