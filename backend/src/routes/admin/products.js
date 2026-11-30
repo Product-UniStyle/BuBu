@@ -44,6 +44,7 @@ const productInput = z.object({
   images: z.array(z.string()).optional(),
   packs: z.array(packInput).min(1),
   nutrition: nutritionInput,
+  ageYears: z.number().int().nonnegative().optional(),
   stock: z.number().int().nonnegative().optional(),
   // The product's updatedAt when the form was opened. Used only to detect a
   // stock change made by an order after the form was loaded.

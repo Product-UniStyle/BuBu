@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { adminExportCsv, adminImportCsv, type ImportPreview } from '../../lib/api'
+import { adminImportCsv, type ImportPreview } from '../../lib/api'
 import { useAdmin } from './AdminContext'
 import FileField from './FileField'
 
@@ -33,27 +33,9 @@ export default function CsvUpload({ onImported }: { onImported: () => void }) {
     }
   }
 
-  const download = async () => {
-    if (!token) return
-    try {
-      const csv = await adminExportCsv(token)
-      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'bubu-products.csv'
-      link.click()
-      URL.revokeObjectURL(url)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Export failed')
-    }
-  }
-
   return (
     <div className="panel" style={{ marginTop: 18 }}>
-      <div className="admin-bar">
-        <h3 style={{ margin: 0 }}>CSV upload</h3>
-        <button className="btn ghost" type="button" onClick={download}>Export all products</button>
-      </div>
+      <h3 style={{ margin: 0 }}>Import CSV</h3>
       <p className="hint" style={{ marginTop: 0 }}>
         Columns: slug, name_en, name_ar, description_en, description_ar, category, flavour, mascot, color,
         ingredients_en, ingredients_ar, allergen_en, allergen_ar, tags, packs, stock, best, active,

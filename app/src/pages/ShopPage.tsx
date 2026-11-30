@@ -23,6 +23,7 @@ export default function ShopPage() {
 
   const cats = params.getAll('cat').filter(c => CATS.some(x => x.k === c))
   const diets = params.getAll('diet')
+  const ages = params.getAll('age')
   const q = params.get('q') ?? ''
   const max = Number(params.get('max')) || MAX
   const sort = SORTERS[params.get('sort') ?? ''] ? params.get('sort')! : 'pop'
@@ -34,12 +35,15 @@ export default function ShopPage() {
   }
   const toggle = (key: string, value: string) =>
     update(p => (p.has(key, value) ? p.delete(key, value) : p.append(key, value)))
-  const clear = () => update(p => ['cat', 'diet', 'q', 'max'].forEach(k => p.delete(k)))
+  const clear = () => update(p => ['cat', 'diet', 'age', 'q', 'max'].forEach(k => p.delete(k)))
+
+  const ageOptions = [...new Set(products.map(p => p.ageYears))].sort((a, b) => a - b)
 
   const list = products.filter(
     p =>
       (!cats.length || cats.includes(p.cat)) &&
       diets.every(d => p.tags.includes(d)) &&
+      (!ages.length || ages.includes(String(p.ageYears))) &&
       p.price <= max &&
       (!q || [p.name, p.ar, p.flavour, p.catName, p.mascot].join(' ').toLowerCase().includes(q.toLowerCase())),
   ).sort(SORTERS[sort])
@@ -47,6 +51,7 @@ export default function ShopPage() {
   const pills = [
     ...cats.map(c => ({ label: CATS.find(x => x.k === c)!.n, remove: () => toggle('cat', c) })),
     ...diets.map(d => ({ label: d, remove: () => toggle('diet', d) })),
+    ...ages.map(a => ({ label: `${a} year${a === '1' ? '' : 's'} +`, remove: () => toggle('age', a) })),
     ...(q ? [{ label: `“${q}”`, remove: () => update(p => p.delete('q')) }] : []),
     ...(max < MAX ? [{ label: `Up to AED ${max}`, remove: () => update(p => p.delete('max')) }] : []),
   ]
@@ -85,8 +90,12 @@ export default function ShopPage() {
           </div>
           <div>
             <h4>Age</h4>
-            <label><input type="checkbox" checked disabled /> 1 year +</label>
-            <label><input type="checkbox" checked disabled /> 3 years +</label>
+            {ageOptions.map(a => (
+              <label key={a}>
+                <input type="checkbox" checked={ages.includes(String(a))} onChange={() => toggle('age', String(a))} /> {a} year{a === 1 ? '' : 's'} +
+                <span className="n">{products.filter(p => p.ageYears === a).length}</span>
+              </label>
+            ))}
           </div>
           <button className="btn ghost" onClick={clear}>Clear filters</button>
         </aside>

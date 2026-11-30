@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { HashRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import Footer from './components/Footer'
 import Header from './components/Header'
 import { ToastProvider } from './components/Toast'
@@ -41,36 +41,46 @@ function AdminRoute() {
   )
 }
 
+function AppShell() {
+  const { pathname } = useLocation()
+  const isAdmin = pathname.startsWith('/admin')
+  return (
+    <>
+      <PageEffects />
+      {!isAdmin && <Header />}
+      <main>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/shop" element={<ShopPage />} />
+          <Route path="/product/:slug" element={<ProductPage />} />
+          <Route path="/lunchbox" element={<LunchboxPage />} />
+          <Route path="/cart" element={<CartPage />} />
+          <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/confirm" element={<ConfirmPage />} />
+          <Route path="/account" element={<AccountPage />} />
+          <Route path="/wishlist" element={<WishlistPage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+          <Route path="/faqs" element={<FaqPage />} />
+          <Route path="/shipping" element={<LegalPage key="shipping" page="shipping" />} />
+          <Route path="/returns" element={<LegalPage key="returns" page="returns" />} />
+          <Route path="/privacy" element={<LegalPage key="privacy" page="privacy" />} />
+          <Route path="/terms" element={<LegalPage key="terms" page="terms" />} />
+          <Route path="/admin" element={<AdminRoute />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </main>
+      {!isAdmin && <Footer />}
+    </>
+  )
+}
+
 export default function App() {
   return (
-    <HashRouter>
+    <BrowserRouter>
       <ToastProvider>
-        <PageEffects />
-        <Header />
-        <main>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/shop" element={<ShopPage />} />
-            <Route path="/product/:slug" element={<ProductPage />} />
-            <Route path="/lunchbox" element={<LunchboxPage />} />
-            <Route path="/cart" element={<CartPage />} />
-            <Route path="/checkout" element={<CheckoutPage />} />
-            <Route path="/confirm" element={<ConfirmPage />} />
-            <Route path="/account" element={<AccountPage />} />
-            <Route path="/wishlist" element={<WishlistPage />} />
-            <Route path="/about" element={<AboutPage />} />
-            <Route path="/contact" element={<ContactPage />} />
-            <Route path="/faqs" element={<FaqPage />} />
-            <Route path="/shipping" element={<LegalPage key="shipping" page="shipping" />} />
-            <Route path="/returns" element={<LegalPage key="returns" page="returns" />} />
-            <Route path="/privacy" element={<LegalPage key="privacy" page="privacy" />} />
-            <Route path="/terms" element={<LegalPage key="terms" page="terms" />} />
-            <Route path="/admin" element={<AdminRoute />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </main>
-        <Footer />
+        <AppShell />
       </ToastProvider>
-    </HashRouter>
+    </BrowserRouter>
   )
 }

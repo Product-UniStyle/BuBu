@@ -70,6 +70,7 @@ export type ApiProduct = {
   packs: ApiPack[]
   nutrition: Nutrition
   storage: Localized
+  ageYears: number
   stock: number
   best: boolean
   active: boolean
@@ -105,6 +106,7 @@ export type Product = {
   packs: Pack[]
   nutrition: Nutrition
   storage: Localized
+  ageYears: number
 }
 
 export const CAT_NAMES: Record<string, string> = {
@@ -152,6 +154,7 @@ export function mapProduct(p: ApiProduct): Product {
     })),
     nutrition: p.nutrition ?? { energy: '', fat: '', carbohydrate: '', sugars: '', fibre: '', protein: '', salt: '' },
     storage: p.storage ?? { en: '', ar: '' },
+    ageYears: p.ageYears ?? 1,
   }
 }
 

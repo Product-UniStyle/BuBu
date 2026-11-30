@@ -5,7 +5,7 @@ export const CSV_COLUMNS = [
   'ingredients_en', 'ingredients_ar', 'allergen_en', 'allergen_ar', 'tags', 'packs',
   'stock', 'best', 'active', 'image1', 'image2', 'image3', 'image4',
   'nutrition_energy', 'nutrition_fat', 'nutrition_carbohydrate', 'nutrition_sugars',
-  'nutrition_fibre', 'nutrition_protein', 'nutrition_salt', 'storage_en', 'storage_ar',
+  'nutrition_fibre', 'nutrition_protein', 'nutrition_salt', 'storage_en', 'storage_ar', 'age_years',
 ]
 
 const PRICE = /^\d+(\.\d{1,2})?$/
@@ -36,6 +36,8 @@ export function parseCsv(text) {
 // Reverses the apostrophe export adds to stop spreadsheet formula injection.
 const stripFormulaPrefix = s =>
   s.startsWith("'") && /^[=+\-@]/.test(s.slice(1)) ? s.slice(1) : s
+
+const slugify = s => String(s).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
 export function rowsToObjects(rows) {
   if (!rows.length) return []
@@ -143,6 +145,12 @@ function patchFromRow(values, existing) {
     patch.stock = stock
     if (stock !== (existing?.stock ?? 0)) changes.push('stock')
   }
+  if (values.age_years !== undefined && values.age_years !== '') {
+    if (!/^\d+$/.test(values.age_years)) throw new Error('age_years must be a whole number of years')
+    const ageYears = Number(values.age_years)
+    patch.ageYears = ageYears
+    if (ageYears !== (existing?.ageYears ?? 1)) changes.push('age_years')
+  }
   for (const field of ['best', 'active']) {
     if (values[field] === undefined || values[field] === '') continue
     const flag = parseBool(values[field], field)
@@ -171,8 +179,8 @@ export function buildPreview({ rows, existingProducts = [] }) {
   const seen = new Set()
   const out = []
   for (const { line, values } of rows) {
-    const slug = (values.slug ?? '').toLowerCase()
-    if (!slug) { out.push({ line, slug: '', action: 'error', reason: 'slug is required', changes: [] }); continue }
+    const slug = (values.slug ?? '').toLowerCase() || slugify(values.name_en ?? '')
+    if (!slug) { out.push({ line, slug: '', action: 'error', reason: 'slug or name_en is required', changes: [] }); continue }
     if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) { out.push({ line, slug, action: 'error', reason: 'slug may only use lowercase letters, numbers and dashes', changes: [] }); continue }
     if (seen.has(slug)) { out.push({ line, slug, action: 'error', reason: 'duplicate slug in this file', changes: [] }); continue }
     seen.add(slug)
@@ -182,17 +190,18 @@ export function buildPreview({ rows, existingProducts = [] }) {
       if (!existing) {
         if (!patch.name?.en) throw new Error('name_en is required for a new product')
         if (!patch.category) throw new Error('category is required for a new product')
-        if (!patch.packs?.length) throw new Error('packs is required for a new product')
         const doc = {
           slug,
           name: { en: '', ar: '' }, description: { en: '', ar: '' }, ingredients: { en: '', ar: '' },
           allergen: { en: '', ar: '' }, storage: { en: '', ar: '' },
           category: '', flavour: '', mascot: '', color: '#ffd23f', tags: [], images: [], packs: [],
           nutrition: { energy: '', fat: '', carbohydrate: '', sugars: '', fibre: '', protein: '', salt: '' },
-          stock: 0, best: false, active: true,
+          ageYears: 1, stock: 0, best: false, active: true,
           ...patch,
         }
         if (!doc.nutrition.energy && doc.nutrition.energy !== '') doc.nutrition.energy = ''
+        // A product with no pricing yet has nothing to sell - keep it off the live store until staff adds packs.
+        if (!doc.packs.length) doc.active = false
         out.push({ line, slug, action: 'create', reason: '', changes: Object.keys(patch), doc })
       } else if (!changes.length) {
         out.push({ line, slug, action: 'skip', reason: 'No changes', changes: [] })
@@ -255,6 +264,7 @@ function valueFor(p, column) {
     case 'image2': return p.images?.[1] ?? ''
     case 'image3': return p.images?.[2] ?? ''
     case 'image4': return p.images?.[3] ?? ''
+    case 'age_years': return p.ageYears ?? 1
     default: return ''
   }
 }

@@ -46,6 +46,7 @@ const productSchema = new mongoose.Schema(
     packs: { type: [packSchema], default: [] },
     nutrition: { type: nutritionSchema, default: () => ({}) },
     storage: localized(),
+    ageYears: { type: Number, default: 1, min: 0 },
     stock: { type: Number, default: 0, min: 0 },
     best: { type: Boolean, default: false },
     active: { type: Boolean, default: true, index: true },

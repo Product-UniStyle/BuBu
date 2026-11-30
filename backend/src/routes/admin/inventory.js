@@ -10,10 +10,7 @@ export const LOW_STOCK_THRESHOLD = 20
 
 router.get('/', asyncHandler(async (_req, res) => {
   const products = await Product.find().select('slug name stock active images').sort({ stock: 1 }).lean()
-  res.json({
-    threshold: LOW_STOCK_THRESHOLD,
-    products: products.filter(p => p.stock <= LOW_STOCK_THRESHOLD),
-  })
+  res.json({ threshold: LOW_STOCK_THRESHOLD, products })
 }))
 
 router.get('/logs', asyncHandler(async (_req, res) => {

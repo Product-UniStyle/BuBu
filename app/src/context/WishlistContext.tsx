@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useEffect, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
 import { api } from '../lib/api'
 import { useStored } from '../lib/useStored'
 import { useAuth } from './AuthContext'
@@ -13,13 +13,22 @@ const isWish = (v: unknown) => Array.isArray(v) && v.every(id => typeof id === '
 export function WishlistProvider({ children }: { children: ReactNode }) {
   const { token } = useAuth()
   const [wish, setWish] = useStored<string[]>('bubu-wish', [], isWish)
+  const wishRef = useRef(wish)
+  useEffect(() => { wishRef.current = wish }, [wish])
 
   // Signed-in customers keep the list on their account; guests keep it on the device.
+  // On login, merge whatever the guest picked into the account instead of discarding it.
   useEffect(() => {
     if (!token) return
     let alive = true
+    const guestWish = wishRef.current
     api.wishlist(token)
-      .then(res => { if (alive) setWish(res.slugs) })
+      .then(async res => {
+        if (!alive) return
+        const toAdd = guestWish.filter(slug => !res.slugs.includes(slug))
+        await Promise.all(toAdd.map(slug => api.toggleWishlist(token, slug).catch(() => {})))
+        if (alive) setWish([...new Set([...res.slugs, ...guestWish])])
+      })
       .catch(() => { /* keep the local list */ })
     return () => { alive = false }
   }, [token, setWish])

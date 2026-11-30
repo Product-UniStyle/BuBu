@@ -131,7 +131,7 @@ function ProductView({ product: p }: { product: Product }) {
               {tab === 'desc' && (
                 <>
                   <p>{(lang === 'ar' && p.descAr) || p.desc}</p>
-                  <p><b>Flavour:</b> {p.flavour} · <b>Age:</b> {p.cat === 'baked-crackers' ? '3 years +' : '1 year +'} · <b>Shelf life:</b> 9 months</p>
+                  <p><b>Flavour:</b> {p.flavour} · <b>Age:</b> {p.ageYears} year{p.ageYears === 1 ? '' : 's'} + · <b>Shelf life:</b> 9 months</p>
                 </>
               )}
               {tab === 'nut' && (

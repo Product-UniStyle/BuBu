@@ -49,6 +49,14 @@ test('new products need a name, category and packs', () => {
   assert.match(preview.rows[0].reason, /name_en is required/)
 })
 
+test('a blank slug is filled in from name_en, and a product with no packs is created inactive', () => {
+  const rows = rowsToObjects(parseCsv('slug,name_en,category\n,Dino Mango Fruit Bites,fruit-bites\n'))
+  const preview = buildPreview({ rows, existingProducts: [] })
+  assert.equal(preview.rows[0].action, 'create')
+  assert.equal(preview.rows[0].slug, 'dino-mango-fruit-bites')
+  assert.equal(preview._write[0].doc.active, false)
+})
+
 test('update rows list exactly what changes', () => {
   const existing = {
     slug: 'dino', name: { en: 'Dino', ar: '' }, category: 'fruit-bites', stock: 10,

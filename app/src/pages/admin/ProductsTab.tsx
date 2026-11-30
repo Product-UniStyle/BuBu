@@ -9,6 +9,7 @@ export default function ProductsTab() {
   const { token } = useAdmin()
   const [items, setItems] = useState<ApiProduct[] | null>(null)
   const [editing, setEditing] = useState<ApiProduct | 'new' | null>(null)
+  const [showImport, setShowImport] = useState(false)
   const [error, setError] = useState('')
 
   const [tick, setTick] = useState(0)
@@ -47,11 +48,16 @@ export default function ProductsTab() {
         </div>
         <div className="admin-actions">
           <button className="btn ghost" onClick={download}>Export CSV</button>
+          <button className="btn ghost" onClick={() => setShowImport(s => !s)}>
+            {showImport ? 'Hide import' : 'Import CSV'}
+          </button>
           <button className="btn primary" onClick={() => setEditing('new')}>New product</button>
         </div>
       </div>
 
       {error && <div className="err" role="alert">{error}</div>}
+
+      {showImport && <CsvUpload onImported={() => { refresh(); setShowImport(false) }} />}
 
       {editing && (
         <ProductForm
@@ -87,8 +93,6 @@ export default function ProductsTab() {
           </table>
         </div>
       )}
-
-      <CsvUpload onImported={refresh} />
     </section>
   )
 }

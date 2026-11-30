@@ -74,7 +74,7 @@ export default function InventoryTab() {
       <p className="hint">Low stock means {data?.threshold ?? 20} units or fewer.</p>
       {error && <div className="err" role="alert">{error}</div>}
       {!data && <p className="hint">Loading inventory…</p>}
-      {data && !data.products.length && <div className="panel">Nothing is low on stock right now.</div>}
+      {data && !data.products.length && <div className="panel">No products yet.</div>}
       {data && data.products.length > 0 && (
         <div className="admin-scroll" style={{ marginBottom: 24 }}>
           <table className="admin-table">
@@ -84,7 +84,7 @@ export default function InventoryTab() {
                 <tr key={p._id}>
                   <td><b>{p.name.en}</b></td>
                   <td className="admin-note">{p.slug}</td>
-                  <td><span className={p.stock === 0 ? 'admin-pill warn' : 'admin-pill off'}>{p.stock}</span></td>
+                  <td><span className={p.stock <= (data.threshold ?? 20) ? 'admin-pill warn' : 'admin-pill off'}>{p.stock}</span></td>
                   <td><AdjustRow product={p} onDone={refresh} /></td>
                 </tr>
               ))}

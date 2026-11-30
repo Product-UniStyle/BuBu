@@ -11,11 +11,13 @@ type FormState = {
   slug: string; nameEn: string; nameAr: string; category: string; flavour: string; mascot: string; color: string
   descriptionEn: string; descriptionAr: string; ingredientsEn: string; ingredientsAr: string
   allergenEn: string; allergenAr: string; storageEn: string; storageAr: string
-  tags: string; stock: string; best: boolean; active: boolean
+  tags: string; stock: string; ageYears: string; best: boolean; active: boolean
   images: string[]; packs: PackRow[]; nutrition: Nutrition
 }
 
 const EMPTY_NUTRITION: Nutrition = { energy: '', fat: '', carbohydrate: '', sugars: '', fibre: '', protein: '', salt: '' }
+
+const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
 const fromProduct = (p: ApiProduct | null): FormState => ({
   slug: p?.slug ?? '',
@@ -35,6 +37,7 @@ const fromProduct = (p: ApiProduct | null): FormState => ({
   storageAr: p?.storage?.ar ?? '',
   tags: (p?.tags ?? []).join(' | '),
   stock: String(p?.stock ?? 0),
+  ageYears: String(p?.ageYears ?? 1),
   best: p?.best ?? false,
   active: p?.active ?? true,
   images: p?.images ?? [],
@@ -62,8 +65,11 @@ export default function ProductForm({ product, onDone, onCancel }: { product: Ap
   const [loadedAt, setLoadedAt] = useState(product?.updatedAt)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // New products get their slug from the English name until the admin edits the slug directly.
+  const [slugAuto, setSlugAuto] = useState(!product)
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm(f => ({ ...f, [key]: value }))
+  const setNameEn = (value: string) => setForm(f => ({ ...f, nameEn: value, slug: slugAuto ? slugify(value) : f.slug }))
   const setPack = (index: number, key: keyof PackRow, value: string) =>
     setForm(f => ({ ...f, packs: f.packs.map((row, i) => (i === index ? { ...row, [key]: value } : row)) }))
 
@@ -93,6 +99,7 @@ export default function ProductForm({ product, onDone, onCancel }: { product: Ap
           : {}),
         best: form.best,
         active: form.active,
+        ageYears: Number(form.ageYears || 1),
         nutrition: form.nutrition,
         packs: form.packs.map(row => ({
           key: row.key.trim(),
@@ -132,14 +139,14 @@ export default function ProductForm({ product, onDone, onCancel }: { product: Ap
       </div>
 
       <div className="admin-form-grid">
-        <div className="field"><label htmlFor="p-slug">Slug</label><input id="p-slug" required value={form.slug} onChange={e => set('slug', e.target.value)} placeholder="dino" /></div>
+        <div className="field"><label htmlFor="p-slug">Slug</label><input id="p-slug" required value={form.slug} onChange={e => { setSlugAuto(false); set('slug', e.target.value) }} placeholder="dino" /></div>
         <div className="field">
           <label htmlFor="p-cat">Category</label>
           <select id="p-cat" value={form.category} onChange={e => set('category', e.target.value)}>
             {Object.entries(CAT_NAMES).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
           </select>
         </div>
-        <div className="field"><label htmlFor="p-name-en">Name (English)</label><input id="p-name-en" required value={form.nameEn} onChange={e => set('nameEn', e.target.value)} /></div>
+        <div className="field"><label htmlFor="p-name-en">Name (English)</label><input id="p-name-en" required value={form.nameEn} onChange={e => setNameEn(e.target.value)} /></div>
         <div className="field"><label htmlFor="p-name-ar">Name (Arabic)</label><input id="p-name-ar" dir="rtl" value={form.nameAr} onChange={e => set('nameAr', e.target.value)} /></div>
         <div className="field"><label htmlFor="p-flavour">Flavour</label><input id="p-flavour" value={form.flavour} onChange={e => set('flavour', e.target.value)} /></div>
         <div className="field"><label htmlFor="p-mascot">Mascot</label><input id="p-mascot" value={form.mascot} onChange={e => set('mascot', e.target.value)} /></div>
@@ -196,11 +203,12 @@ export default function ProductForm({ product, onDone, onCancel }: { product: Ap
         </div>
 
         <div className="field"><label htmlFor="p-stock">Stock (units)</label><input id="p-stock" type="number" min="0" value={form.stock} onChange={e => set('stock', e.target.value)} /></div>
-        <div className="field" style={{ justifyContent: 'end' }}>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 700 }}>
+        <div className="field"><label htmlFor="p-age">Minimum age (years)</label><input id="p-age" type="number" min="0" value={form.ageYears} onChange={e => set('ageYears', e.target.value)} /></div>
+        <div className="full" style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 700, whiteSpace: 'nowrap' }}>
             <input type="checkbox" checked={form.best} onChange={e => set('best', e.target.checked)} /> Show as a lunchbox favourite
           </label>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 700 }}>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 700, whiteSpace: 'nowrap' }}>
             <input type="checkbox" checked={form.active} onChange={e => set('active', e.target.checked)} /> Active in the store
           </label>
         </div>
