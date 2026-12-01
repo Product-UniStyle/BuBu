@@ -4,10 +4,12 @@ import mongoose from 'mongoose'
 import { z } from 'zod'
 import Product from '../../models/Product.js'
 import StockLog from '../../models/StockLog.js'
+import Order from '../../models/Order.js'
 import { ApiError, asyncHandler } from '../../lib/errors.js'
 import { buildPreview, parseCsv, productsToCsv, rowsToObjects } from '../../lib/csvImport.js'
 import { detectImageType } from '../../lib/uploads.js'
 import { uploadImageToS3 } from '../../lib/s3.js'
+import { requireStaff } from '../../middleware/auth.js'
 
 const router = Router()
 
@@ -158,6 +160,22 @@ router.put('/:id', asyncHandler(async (req, res) => {
     })
   }
   res.json(product)
+}))
+
+// Only a product nobody has ordered or adjusted stock on can be hard-deleted - otherwise
+// deactivate it instead, so order history and stock logs keep a valid product reference.
+router.delete('/:id', requireStaff('admin'), asyncHandler(async (req, res) => {
+  const product = await Product.findById(req.params.id)
+  if (!product) throw new ApiError(404, 'Product not found')
+  const [hasOrders, hasStockLogs] = await Promise.all([
+    Order.exists({ 'items.productId': product._id }),
+    StockLog.exists({ productId: product._id }),
+  ])
+  if (hasOrders || hasStockLogs) {
+    throw new ApiError(409, 'This product has order or stock history, so it cannot be deleted. Set it inactive instead.')
+  }
+  await Product.deleteOne({ _id: product._id })
+  res.status(204).end()
 }))
 
 router.post('/upload', uploadImage.single('image'), asyncHandler(async (req, res) => {

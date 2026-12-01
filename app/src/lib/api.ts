@@ -313,6 +313,8 @@ export const api = {
     request<ApiProduct>(id ? `/api/admin/products/${id}` : '/api/admin/products', {
       method: id ? 'PUT' : 'POST', token, body,
     }),
+  adminDeleteProduct: (token: string, id: string) =>
+    request<void>(`/api/admin/products/${id}`, { method: 'DELETE', token }),
   adminInventory: (token: string) =>
     request<{ threshold: number; products: ApiProduct[] }>('/api/admin/inventory', { token }),
   adminStockLogs: (token: string) => request<StockLog[]>('/api/admin/inventory/logs', { token }),

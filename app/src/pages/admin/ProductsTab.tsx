@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { adminExportCsv, api, fils, type ApiProduct } from '../../lib/api'
+import { ApiError, adminExportCsv, api, fils, type ApiProduct } from '../../lib/api'
 import { aed } from '../../lib/pricing'
 import { useAdmin } from './AdminContext'
 import CsvUpload from './CsvUpload'
@@ -14,6 +14,22 @@ export default function ProductsTab() {
 
   const [tick, setTick] = useState(0)
   const refresh = useCallback(() => setTick(t => t + 1), [])
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+
+  const remove = async (p: ApiProduct) => {
+    if (!token) return
+    if (!window.confirm(`Delete "${p.name.en}"? This cannot be undone.`)) return
+    setDeletingId(p._id)
+    setError('')
+    try {
+      await api.adminDeleteProduct(token, p._id)
+      refresh()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not delete the product')
+    } finally {
+      setDeletingId(null)
+    }
+  }
 
   useEffect(() => {
     if (!token) return
@@ -86,7 +102,18 @@ export default function ProductsTab() {
                   <td className="num">{p.packs[0] ? aed(fils(p.packs[0].priceFils)) : '—'}</td>
                   <td className="num">{p.stock}</td>
                   <td><span className={p.active ? 'admin-pill' : 'admin-pill off'}>{p.active ? 'Active' : 'Hidden'}</span></td>
-                  <td><button className="link" style={{ border: 0, background: 'none', cursor: 'pointer' }} onClick={() => setEditing(p)}>Edit</button></td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    <button className="link" style={{ border: 0, background: 'none', cursor: 'pointer' }} onClick={() => setEditing(p)}>Edit</button>
+                    {' · '}
+                    <button
+                      className="link"
+                      style={{ border: 0, background: 'none', cursor: 'pointer', color: 'var(--berry)' }}
+                      disabled={deletingId === p._id}
+                      onClick={() => remove(p)}
+                    >
+                      {deletingId === p._id ? 'Deleting…' : 'Delete'}
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
