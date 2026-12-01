@@ -1,10 +1,11 @@
 import 'dotenv/config'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
 import mongoose from 'mongoose'
 import { errorHandler, notFound } from './middleware/errorHandler.js'
-import { uploadDir } from './lib/uploads.js'
 import productsRouter from './routes/products.js'
 import authRouter from './routes/auth.js'
 import accountRouter from './routes/account.js'
@@ -28,7 +29,9 @@ app.use(cors({
 }))
 app.use(express.json({ limit: '2mb' }))
 app.use(express.urlencoded({ extended: false }))
-app.use('/uploads', express.static(uploadDir, { maxAge: '7d', fallthrough: true }))
+// Serves the checked-in seed demo images only, read-only. Admin-uploaded images go to S3.
+const seedUploadsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', process.env.UPLOAD_DIR || 'uploads')
+app.use('/uploads', express.static(seedUploadsDir, { maxAge: '7d', fallthrough: true }))
 
 app.get('/health', (_req, res) => {
   res.json({ ok: true, service: 'bubu-api', db: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected' })

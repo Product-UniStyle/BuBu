@@ -1,12 +1,3 @@
-import fs from 'node:fs'
-import path from 'node:path'
-import crypto from 'node:crypto'
-import { fileURLToPath } from 'node:url'
-
-const here = path.dirname(fileURLToPath(import.meta.url))
-export const uploadDir = path.resolve(here, '..', '..', process.env.UPLOAD_DIR || 'uploads')
-fs.mkdirSync(uploadDir, { recursive: true })
-
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
 // The extension is chosen from the bytes, never from the uploaded filename.
@@ -33,10 +24,4 @@ const IMAGE_TYPES = [
 export function detectImageType(buffer) {
   if (!Buffer.isBuffer(buffer)) return null
   return IMAGE_TYPES.find(type => type.matches(buffer)) ?? null
-}
-
-export function saveImage(buffer, type) {
-  const filename = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}${type.ext}`
-  fs.writeFileSync(path.join(uploadDir, filename), buffer)
-  return filename
 }

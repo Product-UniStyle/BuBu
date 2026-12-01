@@ -6,7 +6,8 @@ import Product from '../../models/Product.js'
 import StockLog from '../../models/StockLog.js'
 import { ApiError, asyncHandler } from '../../lib/errors.js'
 import { buildPreview, parseCsv, productsToCsv, rowsToObjects } from '../../lib/csvImport.js'
-import { detectImageType, saveImage } from '../../lib/uploads.js'
+import { detectImageType } from '../../lib/uploads.js'
+import { uploadImageToS3 } from '../../lib/s3.js'
 
 const router = Router()
 
@@ -163,8 +164,8 @@ router.post('/upload', uploadImage.single('image'), asyncHandler(async (req, res
   if (!req.file) throw new ApiError(400, 'Choose a JPEG, PNG or WebP image up to 5 MB')
   const type = detectImageType(req.file.buffer)
   if (!type) throw new ApiError(400, 'That file is not a JPEG, PNG or WebP image')
-  const filename = saveImage(req.file.buffer, type)
-  res.status(201).json({ url: `/uploads/${filename}` })
+  const url = await uploadImageToS3(req.file.buffer, type)
+  res.status(201).json({ url })
 }))
 
 router.post('/import', uploadCsv.single('file'), asyncHandler(async (req, res) => {
