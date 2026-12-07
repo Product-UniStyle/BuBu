@@ -121,36 +121,38 @@ function ProductView({ product: p }: { product: Product }) {
             <button onClick={() => save(p.slug)}>{wish.includes(p.slug) ? '♥ Saved' : '♡ Save to wishlist'}</button>
             <button onClick={share}>↗ Copy link</button>
           </div>
-          <div className="tabs">
-            <div className="tl" role="tablist">
-              {TABS.map(([key, label]) => (
-                <button key={key} role="tab" className={tab === key ? 'on' : undefined} onClick={() => setTab(key)} aria-selected={tab === key}>{label}</button>
-              ))}
-            </div>
-            <div className="tp" role="tabpanel">
-              {tab === 'desc' && (
-                <>
-                  <p>{(lang === 'ar' && p.descAr) || p.desc}</p>
-                  <p><b>Flavour:</b> {p.flavour} · <b>Age:</b> {p.ageYears} year{p.ageYears === 1 ? '' : 's'} + · <b>Shelf life:</b> 9 months</p>
-                </>
-              )}
-              {tab === 'nut' && (
-                <>
-                  <p className="hint">Per 25 g serving</p>
-                  {nutritionRows.length ? (
-                    <table><tbody>{nutritionRows.map(([key, label]) => <tr key={key}><td>{label}</td><td>{p.nutrition[key]}</td></tr>)}</tbody></table>
-                  ) : <p className="hint">Nutrition information is coming soon.</p>}
-                </>
-              )}
-              {tab === 'ing' && (
-                <>
-                  <p><b>Ingredients:</b> {(lang === 'ar' && p.ingAr) || p.ing}</p>
-                  <p><b>Allergens:</b> {(lang === 'ar' && p.allergenAr) || p.allergen}</p>
-                </>
-              )}
-              {tab === 'st' && <p>{(lang === 'ar' && p.storage.ar) || p.storage.en || 'Store in a cool, dry place.'}</p>}
-              {tab === 'del' && <p>Same-day delivery in Dubai for orders placed before 2 PM. Next-day across the UAE. Free delivery on orders over AED 75. Cash on delivery adds AED 5.</p>}
-            </div>
+        </div>
+      </div>
+      <div className="wrap pdp-tabs">
+        <div className="tabs">
+          <div className="tl" role="tablist">
+            {TABS.map(([key, label]) => (
+              <button key={key} role="tab" className={tab === key ? 'on' : undefined} onClick={() => setTab(key)} aria-selected={tab === key}>{label}</button>
+            ))}
+          </div>
+          <div className="tp" role="tabpanel">
+            {tab === 'desc' && (
+              <>
+                <p>{(lang === 'ar' && p.descAr) || p.desc}</p>
+                <p><b>Flavour:</b> {p.flavour} · <b>Age:</b> {p.ageYears} year{p.ageYears === 1 ? '' : 's'} + · <b>Shelf life:</b> 9 months</p>
+              </>
+            )}
+            {tab === 'nut' && (
+              <>
+                <p className="hint">Per 25 g serving</p>
+                {nutritionRows.length ? (
+                  <table><tbody>{nutritionRows.map(([key, label]) => <tr key={key}><td>{label}</td><td>{p.nutrition[key]}</td></tr>)}</tbody></table>
+                ) : <p className="hint">Nutrition information is coming soon.</p>}
+              </>
+            )}
+            {tab === 'ing' && (
+              <>
+                <p><b>Ingredients:</b> {(lang === 'ar' && p.ingAr) || p.ing}</p>
+                <p><b>Allergens:</b> {(lang === 'ar' && p.allergenAr) || p.allergen}</p>
+              </>
+            )}
+            {tab === 'st' && <p>{(lang === 'ar' && p.storage.ar) || p.storage.en || 'Store in a cool, dry place.'}</p>}
+            {tab === 'del' && <p>Same-day delivery in Dubai for orders placed before 2 PM. Next-day across the UAE. Free delivery on orders over AED 75. Cash on delivery adds AED 5.</p>}
           </div>
         </div>
       </div>
