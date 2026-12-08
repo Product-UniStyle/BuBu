@@ -201,54 +201,71 @@ router.post('/import', uploadCsv.single('file'), asyncHandler(async (req, res) =
     throw new ApiError(400, 'Fix the errors in the file before importing', visible.rows.filter(r => r.action === 'error'))
   }
 
+  const creates = _write.filter(row => row.action === 'create')
+  const updates = _write.filter(row => row.action === 'update')
+  const existingBySlug = new Map(existing.map(p => [p.slug, p]))
+
+  // Checked up front, in memory, against the products fetched above - no DB round trip
+  // per row, and one row's stale stock can't block the rest of the file.
+  for (const row of updates) {
+    if (row.patch.stock === undefined) continue
+    const seen = snapshots[row.slug] ? new Date(snapshots[row.slug]) : null
+    if (!seen || Number.isNaN(seen.getTime())) {
+      throw new ApiError(409, `Preview the file again before importing stock for ${row.slug}.`, { slug: row.slug })
+    }
+    const current = existingBySlug.get(row.slug)
+    if (!current || new Date(current.updatedAt).getTime() !== seen.getTime()) {
+      throw new ApiError(409, `Stock for ${row.slug} changed since the preview. Preview the file again.`, { slug: row.slug })
+    }
+  }
+
+  // Batched into a handful of round trips (insertMany/bulkWrite) instead of one per row -
+  // a few hundred sequential round trips used to blow past MongoDB's transaction time
+  // limit and abort with "NoSuchTransaction".
   const session = await mongoose.startSession()
   let written = 0
   let stockChanges = 0
   try {
     await session.withTransaction(async () => {
-      for (const row of _write) {
-        if (row.action === 'create') {
-          const [doc] = await Product.create([row.doc], { session })
-          if (doc.stock > 0) {
-            await StockLog.create([{
-              productId: doc._id, change: doc.stock, previousStock: 0, newStock: doc.stock,
-              reason: 'import', staffId: req.staff._id,
-            }], { session })
-          }
-          written++
-        } else if (row.action === 'update') {
+      if (creates.length) {
+        const createdDocs = await Product.insertMany(creates.map(row => row.doc), { session, ordered: true })
+        const stockLogs = createdDocs
+          .filter(doc => doc.stock > 0)
+          .map(doc => ({
+            productId: doc._id, change: doc.stock, previousStock: 0, newStock: doc.stock,
+            reason: 'import', staffId: req.staff._id,
+          }))
+        if (stockLogs.length) await StockLog.insertMany(stockLogs, { session })
+        written += createdDocs.length
+      }
+
+      if (updates.length) {
+        const ops = updates.map(row => {
           const filter = { slug: row.slug }
-          if (row.patch.stock !== undefined) {
-            const seen = snapshots[row.slug] ? new Date(snapshots[row.slug]) : null
-            if (!seen || Number.isNaN(seen.getTime())) {
-              throw new ApiError(409, `Preview the file again before importing stock for ${row.slug}.`, { slug: row.slug })
-            }
-            filter.updatedAt = seen
-          }
-          const product = await Product.findOne(filter).session(session)
-          if (!product) {
-            throw new ApiError(
-              409,
-              `Stock for ${row.slug} changed since the preview. Preview the file again.`,
-              { slug: row.slug },
-            )
-          }
-          const previousStock = product.stock
-          for (const [field, value] of Object.entries(row.patch)) product[field] = value
-          await product.save({ session })
-          if (row.patch.stock !== undefined && row.patch.stock !== previousStock) {
-            await StockLog.create([{
-              productId: product._id,
-              change: row.patch.stock - previousStock,
-              previousStock,
+          if (row.patch.stock !== undefined) filter.updatedAt = existingBySlug.get(row.slug).updatedAt
+          return { updateOne: { filter, update: { $set: row.patch } } }
+        })
+        const result = await Product.bulkWrite(ops, { session, ordered: false })
+        if (result.matchedCount !== updates.length) {
+          throw new ApiError(409, 'A product changed since the preview. Preview the file again.')
+        }
+
+        const stockLogs = updates
+          .filter(row => row.patch.stock !== undefined)
+          .map(row => {
+            const prev = existingBySlug.get(row.slug)
+            return {
+              productId: prev._id,
+              change: row.patch.stock - prev.stock,
+              previousStock: prev.stock,
               newStock: row.patch.stock,
               reason: 'import',
               staffId: req.staff._id,
-            }], { session })
-            stockChanges++
-          }
-          written++
-        }
+            }
+          })
+        if (stockLogs.length) await StockLog.insertMany(stockLogs, { session })
+        stockChanges = stockLogs.length
+        written += updates.length
       }
     })
   } finally {
