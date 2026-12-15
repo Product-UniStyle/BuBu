@@ -99,7 +99,7 @@ export default function InventoryTab() {
           <thead><tr><th>When</th><th>Product</th><th>Change</th><th>Before</th><th>After</th><th>Reason</th></tr></thead>
           <tbody>
             {logs.map(log => {
-              const name = typeof log.productId === 'string' ? log.productId : log.productId?.name?.en ?? '—'
+              const name = typeof log.productId === 'string' ? log.productId : log.productId?.name?.en ?? 'Deleted product'
               return (
                 <tr key={log._id}>
                   <td className="admin-note">{new Date(log.createdAt).toLocaleString()}</td>

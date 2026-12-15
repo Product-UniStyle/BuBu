@@ -190,17 +190,14 @@ router.put('/:id', asyncHandler(async (req, res) => {
 }))
 
 // Admins and editors can delete (the products router already requires one of those roles).
-// Only a product nobody has ordered or adjusted stock on can be hard-deleted - otherwise
-// deactivate it instead, so order history and stock logs keep a valid product reference.
+// A product that has been ordered can't be deleted - set it inactive instead, so orders keep
+// a valid product reference. Stock history doesn't block it (every imported product has
+// some): those entries stay in the inventory history, shown as a deleted product.
 router.delete('/:id', asyncHandler(async (req, res) => {
   const product = await Product.findById(req.params.id)
   if (!product) throw new ApiError(404, 'Product not found')
-  const [hasOrders, hasStockLogs] = await Promise.all([
-    Order.exists({ 'items.productId': product._id }),
-    StockLog.exists({ productId: product._id }),
-  ])
-  if (hasOrders || hasStockLogs) {
-    throw new ApiError(409, 'This product has order or stock history, so it cannot be deleted. Set it inactive instead.')
+  if (await Order.exists({ 'items.productId': product._id })) {
+    throw new ApiError(409, 'This product has been ordered, so it cannot be deleted. Set it inactive instead.')
   }
   await Product.deleteOne({ _id: product._id })
   res.status(204).end()

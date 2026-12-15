@@ -4,6 +4,8 @@ import bcrypt from 'bcryptjs'
 import StaffUser from '../src/models/StaffUser.js'
 import { ADDRESS, call, product, startTestServer } from './helpers.js'
 import Product from '../src/models/Product.js'
+import StockLog from '../src/models/StockLog.js'
+import Order from '../src/models/Order.js'
 
 let srv
 
@@ -93,7 +95,7 @@ test('an editor can work products but not admin-only endpoints', async () => {
   assert.equal(refund.status, 403)
 })
 
-test('an editor can delete a product that has no order or stock history', async () => {
+test('an editor can delete a product that has stock history but no orders', async () => {
   await StaffUser.create({
     email: 'editor-delete@test.local',
     passwordHash: await bcrypt.hash('EditorPass123', 10),
@@ -106,10 +108,21 @@ test('an editor can delete a product that has no order or stock history', async 
   })
   const token = login.body.token
 
-  const fresh = await Product.create(product('editor-deletes-me'))
+  // Like every imported product, it has a stock history entry.
+  const fresh = await Product.create(product('editor-deletes-me', { stock: 5 }))
+  await StockLog.create({ productId: fresh._id, change: 5, previousStock: 0, newStock: 5, reason: 'import' })
   const res = await call(srv.base, `/api/admin/products/${fresh._id}`, { method: 'DELETE', token })
   assert.equal(res.status, 204)
   assert.equal(await Product.exists({ _id: fresh._id }), null)
+  assert.equal(await StockLog.countDocuments({ productId: fresh._id }), 1, 'stock history is kept')
+
+  // A product someone has ordered stays: deleting it is refused with a clear message.
+  const ordered = await Product.create(product('editor-cannot-delete', { stock: 5 }))
+  await Order.collection.insertOne({ items: [{ productId: ordered._id, quantity: 1 }], createdAt: new Date() })
+  const refused = await call(srv.base, `/api/admin/products/${ordered._id}`, { method: 'DELETE', token })
+  assert.equal(refused.status, 409)
+  assert.match(refused.body.error, /ordered/)
+  assert.ok(await Product.exists({ _id: ordered._id }))
 })
 
 test('a customer token cannot open admin endpoints', async () => {

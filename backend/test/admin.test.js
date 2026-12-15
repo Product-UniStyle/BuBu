@@ -2,6 +2,7 @@ import { after, before, beforeEach, mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import bcrypt from 'bcryptjs'
 import { S3Client } from '@aws-sdk/client-s3'
+import sharp from 'sharp'
 import Product from '../src/models/Product.js'
 import StockLog from '../src/models/StockLog.js'
 import StaffUser from '../src/models/StaffUser.js'
@@ -192,6 +193,58 @@ test('a jpeg keeps a jpg extension even when uploaded as .txt', async () => {
   assert.match(url, /\.jpg$/)
   assert.match(s3Sends[0].Key, /\.jpg$/)
   assert.equal(s3Sends[0].ContentType, 'image/jpeg')
+})
+
+// The photos above are only a file header, so no WebP copy can be made from
+// them: the upload still works and shows the original. Real photos below.
+async function uploadPhoto(buffer, mime, filename) {
+  const form = new FormData()
+  form.append('image', new Blob([buffer], { type: mime }), filename)
+  const res = await fetch(`${srv.base}/api/admin/products/upload`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  })
+  assert.equal(res.status, 201)
+  return (await res.json()).url
+}
+
+const isWebp = body => {
+  const b = Buffer.from(body)
+  return b.subarray(0, 4).toString('ascii') === 'RIFF' && b.subarray(8, 12).toString('ascii') === 'WEBP'
+}
+
+for (const [label, mime, ext, encode] of [
+  ['png', 'image/png', '.png', img => img.png()],
+  ['jpeg', 'image/jpeg', '.jpg', img => img.jpeg()],
+]) {
+  test(`a real ${label} photo is kept as uploaded and its WebP copy is the link returned`, async () => {
+    const photo = await encode(sharp({ create: { width: 40, height: 30, channels: 3, background: '#ff8800' } })).toBuffer()
+    const url = await uploadPhoto(photo, mime, `snack${ext}`)
+
+    assert.equal(s3Sends.length, 2)
+    const [original, copy] = s3Sends
+    const name = original.Key.match(/^products\/([a-z0-9-]+)\.(png|jpg)$/)?.[1]
+    assert.ok(name, `original key ${original.Key}`)
+    assert.ok(original.Key.endsWith(ext))
+    assert.equal(original.ContentType, mime)
+    assert.ok(Buffer.from(original.Body).equals(photo), 'the original is saved unchanged')
+
+    assert.equal(copy.Key, `products/webp/${name}.webp`)
+    assert.equal(copy.ContentType, 'image/webp')
+    assert.equal(copy.CacheControl, 'public, max-age=31536000, immutable')
+    assert.ok(isWebp(copy.Body))
+    assert.match(url, /^https:\/\/.+\.amazonaws\.com\/products\/webp\/[a-z0-9-]+\.webp$/)
+    assert.ok(url.endsWith(copy.Key))
+  })
+}
+
+test('a WebP photo is saved once, as it is', async () => {
+  const photo = await sharp({ create: { width: 20, height: 20, channels: 3, background: '#00aa55' } }).webp().toBuffer()
+  const url = await uploadPhoto(photo, 'image/webp', 'snack.webp')
+  assert.equal(s3Sends.length, 1)
+  assert.match(s3Sends[0].Key, /^products\/[a-z0-9-]+\.webp$/)
+  assert.ok(url.endsWith(s3Sends[0].Key))
 })
 
 test('the admin product list is paged and every product appears exactly once', async () => {
