@@ -1,17 +1,23 @@
-import { after, before, test } from 'node:test'
+import { after, before, beforeEach, mock, test } from 'node:test'
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
-import path from 'node:path'
 import bcrypt from 'bcryptjs'
+import { S3Client } from '@aws-sdk/client-s3'
 import Product from '../src/models/Product.js'
 import StockLog from '../src/models/StockLog.js'
 import StaffUser from '../src/models/StaffUser.js'
-import { uploadDir } from '../src/lib/uploads.js'
 import { ADDRESS, call, product, startTestServer } from './helpers.js'
 
 let srv
 let token
 let seq = 0
+
+// Image uploads go to S3. The tests catch every S3 call here instead, so running
+// them never puts files in the real bucket, and they can check what would be sent.
+process.env.AWS_S3_BUCKET ||= 'test-bucket'
+process.env.AWS_REGION ||= 'ap-south-1'
+const s3Sends = []
+mock.method(S3Client.prototype, 'send', async command => { s3Sends.push(command.input); return {} })
+beforeEach(() => { s3Sends.length = 0 })
 
 before(async () => {
   srv = await startTestServer('bubu_test_admin')
@@ -148,6 +154,7 @@ test('image upload takes the extension from the bytes, not the filename', async 
     body: fake,
   })
   assert.equal(rejected.status, 400)
+  assert.equal(s3Sends.length, 0, 'a fake image must never reach S3')
 
   const png = Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -162,12 +169,13 @@ test('image upload takes the extension from the bytes, not the filename', async 
   })
   assert.equal(ok.status, 201)
   const { url } = await ok.json()
-  assert.match(url, /^\/uploads\/[a-z0-9-]+\.png$/)
+  assert.match(url, /^https:\/\/.+\.amazonaws\.com\/products\/[a-z0-9-]+\.png$/)
 
-  const saved = path.join(uploadDir, path.basename(url))
-  assert.ok(fs.existsSync(saved))
-  assert.deepEqual(fs.readFileSync(saved).subarray(0, 8), png.subarray(0, 8))
-  fs.unlinkSync(saved)
+  assert.equal(s3Sends.length, 1)
+  assert.match(s3Sends[0].Key, /^products\/[a-z0-9-]+\.png$/)
+  assert.equal(s3Sends[0].ContentType, 'image/png')
+  assert.deepEqual(Buffer.from(s3Sends[0].Body).subarray(0, 8), png.subarray(0, 8))
+  assert.ok(url.endsWith(s3Sends[0].Key))
 })
 
 test('a jpeg keeps a jpg extension even when uploaded as .txt', async () => {
@@ -182,7 +190,8 @@ test('a jpeg keeps a jpg extension even when uploaded as .txt', async () => {
   assert.equal(res.status, 201)
   const { url } = await res.json()
   assert.match(url, /\.jpg$/)
-  fs.unlinkSync(path.join(uploadDir, path.basename(url)))
+  assert.match(s3Sends[0].Key, /\.jpg$/)
+  assert.equal(s3Sends[0].ContentType, 'image/jpeg')
 })
 
 test('the admin product list is paged and every product appears exactly once', async () => {

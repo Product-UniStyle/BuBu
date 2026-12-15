@@ -6,11 +6,14 @@
   "type": "module",
   "main": "src/server.js",
   "scripts": {
-    "dev": "node --watch src/server.js",
+    "dev": "node scripts/dev.js",
+    "dev:server": "node --watch src/server.js",
     "start": "node src/server.js",
     "seed": "node src/seed.js",
     "seed:admin": "node src/seed-admin.js",
     "migrate:categories": "node src/migrate-categories.js",
+    "db": "node scripts/local-db.js",
+    "db:copy": "node scripts/copy-db.js",
     "test": "node --test --test-concurrency=1 --test-force-exit \"test/**/*.test.js\""
   },
   "engines": {
