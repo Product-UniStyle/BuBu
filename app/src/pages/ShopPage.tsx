@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import ProductCard from '../components/ProductCard'
+import ShopPager from '../components/ShopPager'
 import { useLanguage } from '../context/LanguageContext'
 import { useProducts } from '../context/ProductsContext'
 import { IMGS } from '../data/products'
@@ -8,6 +9,8 @@ import type { Product } from '../lib/api'
 
 const DIETS = ['No added sugar', 'Vegan', 'Baked not fried', 'Whole grain', 'Real fruit']
 const MAX = 60
+// Snacks per shop page.
+const PER_PAGE = 24
 // Snack type shows this many categories, then a "+ N more" button for the rest.
 const CATS_SHOWN = 5
 const SORTERS: Record<string, (a: Product, b: Product) => number> = {
@@ -16,7 +19,7 @@ const SORTERS: Record<string, (a: Product, b: Product) => number> = {
   high: (a, b) => b.price - a.price,
 }
 
-// Filters live in the URL (?cat=&diet=&q=&max=&sort=), so links and Back work.
+// Filters and the page live in the URL (?cat=&diet=&q=&max=&sort=&page=), so links and Back work.
 export default function ShopPage() {
   const { t, categoryName } = useLanguage()
   const { products, categories, loading, error, reload } = useProducts()
@@ -27,6 +30,7 @@ export default function ShopPage() {
   const [params, setParams] = useSearchParams()
   const [open, setOpen] = useState(false)
   const [allCats, setAllCats] = useState(false)
+  const resultsRef = useRef<HTMLDivElement>(null)
 
   const cats = params.getAll('cat').filter(c => categories.some(x => x.key === c))
   const diets = params.getAll('diet')
@@ -35,9 +39,11 @@ export default function ShopPage() {
   const max = Number(params.get('max')) || MAX
   const sort = SORTERS[params.get('sort') ?? ''] ? params.get('sort')! : 'pop'
 
+  // Any filter or sort change starts again from page 1.
   const update = (change: (p: URLSearchParams) => void) => {
     const next = new URLSearchParams(params)
     change(next)
+    next.delete('page')
     setParams(next, { replace: true })
   }
   const toggle = (key: string, value: string) =>
@@ -54,6 +60,21 @@ export default function ShopPage() {
       p.price <= max &&
       (!q || [p.name, p.ar, p.flavour, p.catName, p.catNameAr, p.mascot].join(' ').toLowerCase().includes(q.toLowerCase())),
   ).sort(SORTERS[sort])
+
+  // A page past the end (say, after a filter shrinks the list) shows the last page.
+  const pages = Math.max(1, Math.ceil(list.length / PER_PAGE))
+  const page = Math.min(Math.max(1, Math.floor(Number(params.get('page'))) || 1), pages)
+  const shown = list.slice((page - 1) * PER_PAGE, page * PER_PAGE)
+  const from = list.length ? (page - 1) * PER_PAGE + 1 : 0
+  // Each page is its own history entry, so Back returns to the page before.
+  const goToPage = (n: number) => {
+    const next = new URLSearchParams(params)
+    if (n > 1) next.set('page', String(n))
+    else next.delete('page')
+    setParams(next)
+    const top = resultsRef.current?.getBoundingClientRect().top ?? 0
+    if (top < 0) resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   const pills = [
     ...cats.map(c => ({ label: catLabel(c), remove: () => toggle('cat', c) })),
@@ -114,11 +135,13 @@ export default function ShopPage() {
           </div>
           <button className="btn ghost" onClick={clear}>Clear filters</button>
         </aside>
-        <div style={{ minWidth: 0 }}>
+        <div ref={resultsRef} className="shop-results" style={{ minWidth: 0 }}>
           <div className="toolbar">
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               <button className="btn ghost fbtn" style={{ padding: '8px 16px', fontSize: 15 }} onClick={() => setOpen(o => !o)} aria-expanded={open}>Filters</button>
-              <span className="hint"><b>{list.length}</b> of {products.length} snacks</span>
+              <span className="hint">
+                {pages > 1 ? <>Showing <b>{from}–{from + shown.length - 1}</b> of {list.length}</> : <><b>{list.length}</b> of {products.length}</>} snacks
+              </span>
               <div className="pills">{pills.map(p => <button key={p.label} className="pill" onClick={p.remove}>{p.label} ✕</button>)}</div>
             </div>
             <label className="hint">
@@ -139,7 +162,10 @@ export default function ShopPage() {
             </div>
           )}
           {!loading && !error && list.length > 0 && (
-            <div className="grid">{list.map(p => <ProductCard key={p.slug} product={p} />)}</div>
+            <>
+              <div className="grid">{shown.map(p => <ProductCard key={p.slug} product={p} />)}</div>
+              <ShopPager page={page} pages={pages} onPage={goToPage} />
+            </>
           )}
           {!loading && !error && list.length === 0 && (
             <div className="empty">

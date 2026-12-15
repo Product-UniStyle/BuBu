@@ -213,6 +213,15 @@ html[dir="rtl"] .reason .num{right:auto;left:20px}
 .fbtn{display:none}
 .pills{display:flex;gap:8px;flex-wrap:wrap}
 .pill{background:#fff1dc;border:0;border-radius:999px;padding:5px 12px;font-weight:700;font-size:13px;cursor:pointer;color:var(--leaf-dk)}
+.shop-results{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 96px)}
+.pager{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin-top:28px}
+.pager button{min-width:44px;height:44px;padding-inline:14px;border:2px solid var(--line);border-radius:999px;background:var(--paper);color:var(--leaf-dk);font-family:var(--display);font-weight:700;font-size:16px;cursor:pointer;transition:border-color .15s,transform .15s}
+.pager button:hover:not(:disabled){border-color:var(--leaf);transform:translateY(-2px)}
+.pager button.on{background:var(--leaf);border-color:var(--leaf);color:#fff;cursor:default;transform:none}
+.pager button:disabled{opacity:.4;cursor:not-allowed}
+.pager-gap{color:var(--ink-soft);font-weight:700;padding-inline:2px}
+.pager .pager-step{display:inline-flex;align-items:center;gap:6px}
+@media (max-width:560px){.pager .pager-word{display:none}.pager .pager-step{padding-inline:0}}
 .empty{background:var(--paper);border-radius:var(--r-lg);padding:40px;text-align:center}
 .empty img{width:120px;border-radius:50%;margin-bottom:10px}
 @media (max-width:900px){
