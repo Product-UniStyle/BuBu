@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react'
-import { ApiError, CAT_NAMES, api, type ApiProduct, type Nutrition } from '../../lib/api'
+import { useEffect, useState, type FormEvent } from 'react'
+import { ApiError, api, prettyCategory, type ApiCategory, type ApiProduct, type Nutrition } from '../../lib/api'
+import AdminDialog from './AdminDialog'
 import { useAdmin } from './AdminContext'
 import ImageUploader from './ImageUploader'
 
@@ -67,6 +68,19 @@ export default function ProductForm({ product, onDone, onCancel }: { product: Ap
   const [error, setError] = useState('')
   // New products get their slug from the English name until the admin edits the slug directly.
   const [slugAuto, setSlugAuto] = useState(!product)
+  const [categories, setCategories] = useState<ApiCategory[]>([])
+  useEffect(() => {
+    if (!token) return
+    let alive = true
+    api.adminCategories(token).then(list => { if (alive) setCategories(list) }).catch(() => {})
+    return () => { alive = false }
+  }, [token])
+  // The product's own category stays choosable even before the list loads or if it is missing from it.
+  const categoryOptions = categories.some(c => c.key === form.category)
+    ? categories
+    : [{ key: form.category, name: { en: prettyCategory(form.category), ar: '' }, active: true } as ApiCategory, ...categories]
+  const [initial] = useState(() => JSON.stringify(form))
+  const dirty = JSON.stringify(form) !== initial
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm(f => ({ ...f, [key]: value }))
   const setNameEn = (value: string) => setForm(f => ({ ...f, nameEn: value, slug: slugAuto ? slugify(value) : f.slug }))
@@ -129,21 +143,23 @@ export default function ProductForm({ product, onDone, onCancel }: { product: Ap
   }
 
   return (
-    <form className="panel" onSubmit={submit} style={{ marginBottom: 18 }}>
-      <div className="admin-bar">
-        <h3 style={{ margin: 0 }}>{product ? `Edit ${product.name.en}` : 'New product'}</h3>
-        <div className="admin-actions">
-          <button className="btn ghost" type="button" onClick={onCancel}>Cancel</button>
-          <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save product'}</button>
-        </div>
-      </div>
-
+    <AdminDialog
+      title={product ? `Edit ${product.name.en}` : 'New product'}
+      onClose={onCancel}
+      onSubmit={submit}
+      dirty={dirty}
+      busy={busy}
+      error={error}
+      actions={<button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save product'}</button>}
+    >
       <div className="admin-form-grid">
         <div className="field"><label htmlFor="p-slug">Slug</label><input id="p-slug" required value={form.slug} onChange={e => { setSlugAuto(false); set('slug', e.target.value) }} placeholder="dino" /></div>
         <div className="field">
           <label htmlFor="p-cat">Category</label>
           <select id="p-cat" value={form.category} onChange={e => set('category', e.target.value)}>
-            {Object.entries(CAT_NAMES).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+            {categoryOptions.map(c => (
+              <option key={c.key} value={c.key}>{c.name.en}{c.active ? '' : ' (hidden in store)'}</option>
+            ))}
           </select>
         </div>
         <div className="field"><label htmlFor="p-name-en">Name (English)</label><input id="p-name-en" required value={form.nameEn} onChange={e => setNameEn(e.target.value)} /></div>
@@ -217,9 +233,7 @@ export default function ProductForm({ product, onDone, onCancel }: { product: Ap
           <h4 style={{ marginBottom: 8 }}>Images</h4>
           <ImageUploader images={form.images} onChange={images => set('images', images)} />
         </div>
-
-        {error && <div className="full err" role="alert">{error}</div>}
       </div>
-    </form>
+    </AdminDialog>
   )
 }

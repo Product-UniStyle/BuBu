@@ -87,6 +87,7 @@ export type Product = {
   ar: string
   cat: string
   catName: string
+  catNameAr: string
   flavour: string
   mascot: string
   img: string
@@ -109,16 +110,29 @@ export type Product = {
   ageYears: number
 }
 
-export const CAT_NAMES: Record<string, string> = {
-  'fruit-bites': 'Fruit Bites',
-  'baked-crackers': 'Baked Crackers',
-  'fruit-rolls': 'Fruit Rolls',
-  multipacks: 'Multipacks',
+// A product's `category` is a category's key. Names, colours and pictures are
+// edited on the admin Categories screen; CSV imports add new ones automatically.
+export type ApiCategory = {
+  _id: string
+  key: string
+  name: Localized
+  subtitle: Localized
+  color: string
+  image: string
+  order: number
+  active: boolean
+  /** Admin list only: how many products use this category. */
+  products?: number
 }
+
+// "veggie-puff" -> "Veggie Puff", used until the category list has loaded.
+export const prettyCategory = (key: string) =>
+  key.split('-').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ')
 
 export const fils = (n: number) => Math.round(n) / 100
 
-export function mapProduct(p: ApiProduct): Product {
+export function mapProduct(p: ApiProduct, categories: Map<string, ApiCategory> = new Map()): Product {
+  const category = categories.get(p.category)
   const first = p.packs?.[0]
   const images = p.images?.length ? p.images : [fallbackImg]
   return {
@@ -127,7 +141,8 @@ export function mapProduct(p: ApiProduct): Product {
     name: p.name?.en ?? '',
     ar: p.name?.ar ?? '',
     cat: p.category,
-    catName: CAT_NAMES[p.category] ?? p.category,
+    catName: category?.name.en || prettyCategory(p.category),
+    catNameAr: category?.name.ar ?? '',
     flavour: p.flavour,
     mascot: p.mascot,
     img: images[0],
@@ -236,6 +251,8 @@ export type Customer = {
   wishlist: string[]
 }
 
+export type Paged<T> = { items: T[]; total: number; page: number; pages: number; limit: number }
+
 export type Staff = { id: string; name: string; email: string; role: 'admin' | 'editor'; active: boolean }
 
 export type StockLog = {
@@ -272,10 +289,12 @@ export type ImportPreview = {
   written?: number
   stockChanges?: number
   stockSnapshots?: Record<string, string>
+  newCategories?: { key: string; name: string }[]
 }
 
 export const api = {
   products: () => request<ApiProduct[]>('/api/products'),
+  categories: () => request<ApiCategory[]>('/api/categories'),
   product: (slug: string) => request<ApiProduct>(`/api/products/${encodeURIComponent(slug)}`),
 
   quote: (items: CartItemInput[], couponCode?: string | null) =>
@@ -308,9 +327,15 @@ export const api = {
     request<{ token: string; staff: Staff }>('/api/admin/login', { method: 'POST', body: { email, password } }),
   adminMe: (token: string) => request<{ staff: Staff }>('/api/admin/me', { token }),
 
-  adminProducts: (token: string) => request<ApiProduct[]>('/api/admin/products', { token }),
+  adminProducts: (token: string, page = 1, limit = 20) =>
+    request<Paged<ApiProduct>>(`/api/admin/products?page=${page}&limit=${limit}`, { token }),
   adminSaveProduct: (token: string, id: string | null, body: unknown) =>
     request<ApiProduct>(id ? `/api/admin/products/${id}` : '/api/admin/products', {
+      method: id ? 'PUT' : 'POST', token, body,
+    }),
+  adminCategories: (token: string) => request<ApiCategory[]>('/api/admin/categories', { token }),
+  adminSaveCategory: (token: string, id: string | null, body: unknown) =>
+    request<ApiCategory>(id ? `/api/admin/categories/${id}` : '/api/admin/categories', {
       method: id ? 'PUT' : 'POST', token, body,
     }),
   adminDeleteProduct: (token: string, id: string) =>
@@ -370,6 +395,13 @@ export const adminImportCsv = (
   form.append('file', file)
   if (stockSnapshots) form.append('stockSnapshots', JSON.stringify(stockSnapshots))
   return multipart<ImportPreview>(`/api/admin/products/import${write ? '?write=true' : ''}`, form, token)
+}
+
+// Kept as raw bytes: reading it as text would drop the mark Excel needs to show Arabic.
+export async function adminTemplateCsv(token: string): Promise<Blob> {
+  const res = await fetch(BASE + '/api/admin/products/template', { headers: { Authorization: `Bearer ${token}` } })
+  if (!res.ok) throw new ApiError(res.status, 'Could not download the template')
+  return res.blob()
 }
 
 export async function adminExportCsv(token: string): Promise<string> {

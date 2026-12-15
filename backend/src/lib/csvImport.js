@@ -1,12 +1,33 @@
 // CSV import/export. Pure functions only, so the parser can be tested without a database.
 
-export const CSV_COLUMNS = [
-  'slug', 'name_en', 'name_ar', 'description_en', 'description_ar', 'category', 'flavour', 'mascot', 'color',
-  'ingredients_en', 'ingredients_ar', 'allergen_en', 'allergen_ar', 'tags', 'packs',
-  'stock', 'best', 'active', 'image1', 'image2', 'image3', 'image4',
-  'nutrition_energy', 'nutrition_fat', 'nutrition_carbohydrate', 'nutrition_sugars',
-  'nutrition_fibre', 'nutrition_protein', 'nutrition_salt', 'storage_en', 'storage_ar', 'age_years',
-]
+import { categoryKey, looksLikeTypoOf, prettyName } from './categories.js'
+
+// Each pack gets its own four columns (pack1_units, pack1_price, pack1_size, pack1_old_price,
+// then pack2_…) so a spreadsheet needs one value per cell. Export adds more slots when a
+// product has more than PACK_SLOTS packs; import reads however many slots the file has.
+export const PACK_SLOTS = 4
+const PACK_FIELDS = ['units', 'price', 'size', 'old_price']
+const PACK_COLUMN = /^pack(\d+)_(units|price|size|old_price)$/
+// Photos work the same way: image1 to image4 always, and export adds image5, image6…
+// when a product has more, so a round trip never drops a photo.
+export const IMAGE_SLOTS = 4
+const IMAGE_COLUMN = /^image(\d+)$/
+
+export function csvColumns(slots = PACK_SLOTS, imageSlots = IMAGE_SLOTS) {
+  const images = Array.from({ length: imageSlots }, (_, i) => `image${i + 1}`)
+  const packs = []
+  for (let n = 1; n <= slots; n++) for (const f of PACK_FIELDS) packs.push(`pack${n}_${f}`)
+  return [
+    'slug', 'name_en', 'name_ar', 'description_en', 'description_ar', 'category', 'flavour', 'mascot', 'color',
+    'ingredients_en', 'ingredients_ar', 'allergen_en', 'allergen_ar', 'tags',
+    ...packs,
+    'stock', 'best', 'active', ...images,
+    'nutrition_energy', 'nutrition_fat', 'nutrition_carbohydrate', 'nutrition_sugars',
+    'nutrition_fibre', 'nutrition_protein', 'nutrition_salt', 'storage_en', 'storage_ar', 'age_years',
+  ]
+}
+
+export const CSV_COLUMNS = csvColumns()
 
 const PRICE = /^\d+(\.\d{1,2})?$/
 const TRUTHY = new Set(['true', '1', 'yes', 'y'])
@@ -49,7 +70,55 @@ export function rowsToObjects(rows) {
   })
 }
 
-// key:units:priceAED:size[:compareAtAED], packs separated by |
+// Reads the pack1_… pack2_… columns. Returns null when every pack cell is blank, so
+// an update row without pack columns keeps the product's current packs. A slot with
+// all four cells blank is skipped; a filled slot needs at least units and price.
+export function readPackColumns(values) {
+  const slots = new Set()
+  for (const column of Object.keys(values)) {
+    const m = PACK_COLUMN.exec(column)
+    if (m && values[column] !== '') slots.add(Number(m[1]))
+  }
+  if (!slots.size) return null
+  return [...slots].sort((a, b) => a - b).map(n => {
+    const cell = f => values[`pack${n}_${f}`] ?? ''
+    const [unitsRaw, priceRaw, size, oldRaw] = PACK_FIELDS.map(cell)
+    if (!/^\d+$/.test(unitsRaw) || Number(unitsRaw) < 1) throw new Error(`pack${n}_units must be a whole number above 0`)
+    if (!PRICE.test(priceRaw)) throw new Error(`pack${n}_price must be a number such as 9 or 9.50`)
+    if (oldRaw && !PRICE.test(oldRaw)) throw new Error(`pack${n}_old_price must be a number such as 11, or blank`)
+    return {
+      units: Number(unitsRaw),
+      priceFils: Math.round(Number(priceRaw) * 100),
+      size,
+      compareAtFils: oldRaw ? Math.round(Number(oldRaw) * 100) : null,
+    }
+  })
+}
+
+// The CSV has no key column: a pack keeps the key of the current pack with the same
+// units (so carts and labels that point at it stay valid), and a new pack is keyed by
+// its units. A key an existing pack already uses is never given to a different pack.
+function assignKeys(packs, existingPacks = []) {
+  const pool = [...(existingPacks ?? [])]
+  const reserved = new Set(pool.map(e => e.key))
+  const used = new Set()
+  return packs.map(pack => {
+    const i = pool.findIndex(e => e && e.units === pack.units && !used.has(e.key))
+    let key
+    if (i >= 0) {
+      key = pool[i].key
+      pool[i] = null
+    } else {
+      key = String(pack.units)
+      for (let n = 2; used.has(key) || reserved.has(key); n++) key = `${pack.units}-${n}`
+    }
+    used.add(key)
+    return { key, ...pack }
+  })
+}
+
+// Older files put every pack in one "packs" cell: key:units:priceAED:size[:compareAtAED],
+// packs separated by |. Still accepted so those files keep working.
 export function parsePacks(value) {
   const parts = String(value).split('|').map(s => s.trim()).filter(Boolean)
   if (!parts.length) throw new Error('packs is empty')
@@ -74,17 +143,6 @@ export function parsePacks(value) {
       compareAtFils: compareRaw ? Math.round(Number(compareRaw) * 100) : null,
     }
   })
-}
-
-export function packsToCsv(packs = []) {
-  return packs
-    .map(p => {
-      const price = p.priceFils / 100
-      const parts = [p.key, p.units, price, p.size ?? '']
-      if (p.compareAtFils) parts.push(p.compareAtFils / 100)
-      return parts.join(':')
-    })
-    .join('|')
 }
 
 const packShape = packs => (packs ?? []).map(p => ({
@@ -123,7 +181,13 @@ function patchFromRow(values, existing) {
       if (!same(next, existing?.[field] ?? { en: '', ar: '' })) changes.push(`${field}.${key}`)
     }
   }
-  for (const field of ['category', 'flavour', 'mascot', 'color']) {
+  if (values.category !== undefined && values.category !== '') {
+    const category = categoryKey(values.category)
+    if (!category) throw new Error('category needs letters or numbers, such as fruit-bites')
+    patch.category = category
+    if (category !== (existing?.category ?? '')) changes.push('category')
+  }
+  for (const field of ['flavour', 'mascot', 'color']) {
     const value = values[field]
     if (value === undefined || value === '') continue
     patch[field] = value
@@ -134,8 +198,11 @@ function patchFromRow(values, existing) {
     patch.tags = tags
     if (!same(tags, existing?.tags ?? [])) changes.push('tags')
   }
-  if (values.packs) {
-    const packs = withLabels(parsePacks(values.packs), existing?.packs)
+  const fromColumns = readPackColumns(values)
+  if (fromColumns && values.packs) throw new Error('Use either the pack1_… columns or the old packs column, not both')
+  const parsed = fromColumns ? assignKeys(fromColumns, existing?.packs) : values.packs ? parsePacks(values.packs) : null
+  if (parsed) {
+    const packs = withLabels(parsed, existing?.packs)
     patch.packs = packs
     if (!same(packShape(packs), packShape(existing?.packs))) changes.push('packs')
   }
@@ -157,7 +224,13 @@ function patchFromRow(values, existing) {
     patch[field] = flag
     if (flag !== Boolean(existing?.[field])) changes.push(field)
   }
-  const images = ['image1', 'image2', 'image3', 'image4'].map(k => values[k]).filter(Boolean)
+  // Every imageN column in the file, in number order (image10 after image9).
+  const images = Object.keys(values)
+    .map(k => IMAGE_COLUMN.exec(k))
+    .filter(Boolean)
+    .sort((a, b) => Number(a[1]) - Number(b[1]))
+    .map(m => values[m[0]])
+    .filter(Boolean)
   if (images.length) {
     patch.images = images
     if (!same(images, existing?.images ?? [])) changes.push('images')
@@ -174,8 +247,14 @@ function patchFromRow(values, existing) {
 }
 
 // Preview: nothing is written here. action is create, update, skip or error.
-export function buildPreview({ rows, existingProducts = [] }) {
+// existingCategories: the keys already in the Categories list. A category the file
+// uses that is not in it is created on import, unless it looks like a typo of one
+// that exists (veggie-puf for veggie-puff) - then the row is an error, so a slip of
+// the keyboard never makes a second category.
+export function buildPreview({ rows, existingProducts = [], existingCategories = [] }) {
   const bySlug = new Map(existingProducts.map(p => [p.slug, p]))
+  const knownCategories = new Set(existingCategories)
+  const newCategories = new Map()
   const seen = new Set()
   const out = []
   for (const { line, values } of rows) {
@@ -187,6 +266,11 @@ export function buildPreview({ rows, existingProducts = [] }) {
     try {
       const existing = bySlug.get(slug)
       const { patch, changes } = patchFromRow(values, existing)
+      const category = patch.category
+      if (category && !knownCategories.has(category) && !newCategories.has(category)) {
+        const near = looksLikeTypoOf(category, [...knownCategories, ...newCategories.keys()])
+        if (near) throw new Error(`Category "${category}" is not in the list. Did you mean "${near}"? To really add it, create it on the Categories page first.`)
+      }
       if (!existing) {
         if (!patch.name?.en) throw new Error('name_en is required for a new product')
         if (!patch.category) throw new Error('category is required for a new product')
@@ -202,10 +286,12 @@ export function buildPreview({ rows, existingProducts = [] }) {
         if (!doc.nutrition.energy && doc.nutrition.energy !== '') doc.nutrition.energy = ''
         // A product with no pricing yet has nothing to sell - keep it off the live store until staff adds packs.
         if (!doc.packs.length) doc.active = false
+        if (!knownCategories.has(doc.category)) newCategories.set(doc.category, line)
         out.push({ line, slug, action: 'create', reason: '', changes: Object.keys(patch), doc })
       } else if (!changes.length) {
         out.push({ line, slug, action: 'skip', reason: 'No changes', changes: [] })
       } else {
+        if (patch.category && !knownCategories.has(patch.category)) newCategories.set(patch.category, line)
         out.push({ line, slug, action: 'update', reason: '', changes, patch })
       }
     } catch (err) {
@@ -225,6 +311,8 @@ export function buildPreview({ rows, existingProducts = [] }) {
     rows: out.map(({ doc, patch, ...rest }) => rest),
     counts: { create: count('create'), update: count('update'), skip: count('skip'), error: count('error') },
     stockSnapshots,
+    // Categories the import will add, with the name they start with.
+    newCategories: [...newCategories.keys()].map(key => ({ key, name: prettyName(key) })),
     _write: out,
   }
 }
@@ -237,6 +325,17 @@ export function csvCell(value) {
 }
 
 function valueFor(p, column) {
+  const image = IMAGE_COLUMN.exec(column)
+  if (image) return p.images?.[Number(image[1]) - 1] ?? ''
+  const pack = PACK_COLUMN.exec(column)
+  if (pack) {
+    const row = p.packs?.[Number(pack[1]) - 1]
+    if (!row) return ''
+    if (pack[2] === 'units') return row.units
+    if (pack[2] === 'price') return row.priceFils / 100
+    if (pack[2] === 'size') return row.size ?? ''
+    return row.compareAtFils ? row.compareAtFils / 100 : ''
+  }
   const nutritionKey = column.startsWith('nutrition_') ? column.slice('nutrition_'.length) : null
   if (nutritionKey) return p.nutrition?.[nutritionKey] ?? ''
   switch (column) {
@@ -256,21 +355,46 @@ function valueFor(p, column) {
     case 'mascot': return p.mascot ?? ''
     case 'color': return p.color ?? ''
     case 'tags': return (p.tags ?? []).join('|')
-    case 'packs': return packsToCsv(p.packs)
     case 'stock': return p.stock ?? 0
     case 'best': return p.best ? 'true' : 'false'
     case 'active': return p.active ? 'true' : 'false'
-    case 'image1': return p.images?.[0] ?? ''
-    case 'image2': return p.images?.[1] ?? ''
-    case 'image3': return p.images?.[2] ?? ''
-    case 'image4': return p.images?.[3] ?? ''
     case 'age_years': return p.ageYears ?? 1
     default: return ''
   }
 }
 
 export function productsToCsv(products) {
-  const lines = [CSV_COLUMNS.join(',')]
-  for (const p of products) lines.push(CSV_COLUMNS.map(c => csvCell(valueFor(p, c))).join(','))
+  const slots = Math.max(PACK_SLOTS, ...products.map(p => p.packs?.length ?? 0))
+  const imageSlots = Math.max(IMAGE_SLOTS, ...products.map(p => p.images?.length ?? 0))
+  const columns = csvColumns(slots, imageSlots)
+  const lines = [columns.join(',')]
+  for (const p of products) lines.push(columns.map(c => csvCell(valueFor(p, c))).join(','))
   return lines.join('\r\n') + '\r\n'
+}
+
+// A file to fill in: every column, plus one example row showing how each cell is
+// written. The example is set to hidden (active=false), so importing the template
+// by mistake never puts a sample product in the store.
+export function templateCsv(category = 'fruit-bites') {
+  const example = {
+    slug: 'example-mango-bites',
+    name: { en: 'Example Mango Bites', ar: 'قطع المانجو' },
+    description: { en: 'Soft mango bites shaped like dinos.', ar: '' },
+    ingredients: { en: 'Mango puree, apple juice concentrate', ar: '' },
+    allergen: { en: 'None', ar: '' },
+    storage: { en: 'Store in a cool, dry place', ar: '' },
+    category,
+    flavour: 'Mango', mascot: 'Dino', color: '#ffd23f',
+    tags: ['No added sugar', 'Real fruit'],
+    packs: [
+      { key: '1', units: 1, priceFils: 900, size: '40 g', compareAtFils: null },
+      { key: '3', units: 3, priceFils: 2500, size: '120 g', compareAtFils: 2700 },
+    ],
+    stock: 50, best: false, active: false,
+    images: [],
+    nutrition: { energy: '68 kcal', fat: '0.1 g', carbohydrate: '16.2 g', sugars: '11.4 g', fibre: '1.4 g', protein: '0.3 g', salt: '0.01 g' },
+    ageYears: 1,
+  }
+  // The byte-order mark makes Excel open the Arabic text correctly; the importer ignores it.
+  return '\uFEFF' + productsToCsv([example])
 }

@@ -5,11 +5,12 @@ import { z } from 'zod'
 import Product from '../../models/Product.js'
 import StockLog from '../../models/StockLog.js'
 import Order from '../../models/Order.js'
+import Category from '../../models/Category.js'
+import { categoryKey, ensureCategories } from '../../lib/categories.js'
 import { ApiError, asyncHandler } from '../../lib/errors.js'
-import { buildPreview, parseCsv, productsToCsv, rowsToObjects } from '../../lib/csvImport.js'
+import { buildPreview, parseCsv, productsToCsv, rowsToObjects, templateCsv } from '../../lib/csvImport.js'
 import { detectImageType } from '../../lib/uploads.js'
 import { uploadImageToS3 } from '../../lib/s3.js'
-import { requireStaff } from '../../middleware/auth.js'
 
 const router = Router()
 
@@ -39,7 +40,7 @@ const productInput = z.object({
   ingredients: localizedInput,
   allergen: localizedInput,
   storage: localizedInput,
-  category: z.string().trim().min(1),
+  category: z.string().transform(categoryKey).pipe(z.string().min(1, 'Choose a category')),
   flavour: z.string().trim().optional(),
   mascot: z.string().trim().optional(),
   color: z.string().trim().optional(),
@@ -73,9 +74,24 @@ function readStockSnapshots(raw) {
   }
 }
 
-router.get('/', asyncHandler(async (_req, res) => {
-  const products = await Product.find().sort({ createdAt: 1 }).lean()
-  res.json(products)
+const listQuery = z.object({
+  page: z.coerce.number().int().min(1).catch(1),
+  limit: z.coerce.number().int().min(1).max(100).catch(20),
+})
+
+router.get('/', asyncHandler(async (req, res) => {
+  const { page: asked, limit } = listQuery.parse(req.query)
+  const total = await Product.countDocuments()
+  const pages = Math.max(1, Math.ceil(total / limit))
+  // Asking past the last page (say, after deleting its only product) returns the last page.
+  const page = Math.min(asked, pages)
+  // _id breaks ties so products with the same createdAt never repeat or vanish across pages.
+  const items = await Product.find()
+    .sort({ createdAt: 1, _id: 1 })
+    .skip((page - 1) * limit)
+    .limit(limit)
+    .lean()
+  res.json({ items, total, page, pages, limit })
 }))
 
 router.get('/export', asyncHandler(async (_req, res) => {
@@ -83,6 +99,15 @@ router.get('/export', asyncHandler(async (_req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8')
   res.setHeader('Content-Disposition', `attachment; filename="bubu-products-${new Date().toISOString().slice(0, 10)}.csv"`)
   res.send(productsToCsv(products))
+}))
+
+// An empty file to fill in, with one example row. The example uses a category that
+// already exists, so trying the template does not add a new one.
+router.get('/template', asyncHandler(async (_req, res) => {
+  const first = await Category.findOne({ active: true }).sort({ order: 1, 'name.en': 1 }).lean()
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+  res.setHeader('Content-Disposition', 'attachment; filename="bubu-products-template.csv"')
+  res.send(templateCsv(first?.key))
 }))
 
 router.get('/:id', asyncHandler(async (req, res) => {
@@ -105,6 +130,7 @@ router.post('/', asyncHandler(async (req, res) => {
       reason: 'initial', staffId: req.staff._id,
     })
   }
+  await ensureCategories([product.category])
   res.status(201).json(product)
 }))
 
@@ -159,12 +185,14 @@ router.put('/:id', asyncHandler(async (req, res) => {
       staffId: req.staff._id,
     })
   }
+  if (body.category) await ensureCategories([product.category])
   res.json(product)
 }))
 
+// Admins and editors can delete (the products router already requires one of those roles).
 // Only a product nobody has ordered or adjusted stock on can be hard-deleted - otherwise
 // deactivate it instead, so order history and stock logs keep a valid product reference.
-router.delete('/:id', requireStaff('admin'), asyncHandler(async (req, res) => {
+router.delete('/:id', asyncHandler(async (req, res) => {
   const product = await Product.findById(req.params.id)
   if (!product) throw new ApiError(404, 'Product not found')
   const [hasOrders, hasStockLogs] = await Promise.all([
@@ -191,8 +219,8 @@ router.post('/import', uploadCsv.single('file'), asyncHandler(async (req, res) =
   const snapshots = readStockSnapshots(req.body?.stockSnapshots)
   const rows = rowsToObjects(parseCsv(req.file.buffer.toString('utf8')))
   if (!rows.length) throw new ApiError(400, 'That file has no rows')
-  const existing = await Product.find().lean()
-  const preview = buildPreview({ rows, existingProducts: existing })
+  const [existing, categories] = await Promise.all([Product.find().lean(), Category.find({}, { key: 1 }).lean()])
+  const preview = buildPreview({ rows, existingProducts: existing, existingCategories: categories.map(c => c.key) })
   const { _write, ...visible } = preview
   const write = req.query.write === 'true'
 
@@ -227,6 +255,7 @@ router.post('/import', uploadCsv.single('file'), asyncHandler(async (req, res) =
   let stockChanges = 0
   try {
     await session.withTransaction(async () => {
+      await ensureCategories(preview.newCategories.map(c => c.key), { session })
       if (creates.length) {
         const createdDocs = await Product.insertMany(creates.map(row => row.doc), { session, ordered: true })
         const stockLogs = createdDocs

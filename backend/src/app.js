@@ -7,6 +7,7 @@ import helmet from 'helmet'
 import mongoose from 'mongoose'
 import { errorHandler, notFound } from './middleware/errorHandler.js'
 import productsRouter from './routes/products.js'
+import categoriesRouter from './routes/categories.js'
 import authRouter from './routes/auth.js'
 import accountRouter from './routes/account.js'
 import ordersRouter from './routes/orders.js'
@@ -38,6 +39,7 @@ app.get('/health', (_req, res) => {
 })
 
 app.use('/api/products', productsRouter)
+app.use('/api/categories', categoriesRouter)
 app.use('/api/auth', authRouter)
 app.use('/api/account', accountRouter)
 app.use('/api/orders', ordersRouter)

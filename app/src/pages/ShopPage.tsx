@@ -3,11 +3,13 @@ import { Link, useSearchParams } from 'react-router-dom'
 import ProductCard from '../components/ProductCard'
 import { useLanguage } from '../context/LanguageContext'
 import { useProducts } from '../context/ProductsContext'
-import { CATS, IMGS } from '../data/products'
+import { IMGS } from '../data/products'
 import type { Product } from '../lib/api'
 
 const DIETS = ['No added sugar', 'Vegan', 'Baked not fried', 'Whole grain', 'Real fruit']
 const MAX = 60
+// Snack type shows this many categories, then a "+ N more" button for the rest.
+const CATS_SHOWN = 5
 const SORTERS: Record<string, (a: Product, b: Product) => number> = {
   pop: (a, b) => Number(b.best) - Number(a.best),
   low: (a, b) => a.price - b.price,
@@ -16,12 +18,17 @@ const SORTERS: Record<string, (a: Product, b: Product) => number> = {
 
 // Filters live in the URL (?cat=&diet=&q=&max=&sort=), so links and Back work.
 export default function ShopPage() {
-  const { t } = useLanguage()
-  const { products, loading, error, reload } = useProducts()
+  const { t, categoryName } = useLanguage()
+  const { products, categories, loading, error, reload } = useProducts()
+  const catLabel = (key: string) => {
+    const c = categories.find(x => x.key === key)
+    return c ? categoryName(c) : key
+  }
   const [params, setParams] = useSearchParams()
   const [open, setOpen] = useState(false)
+  const [allCats, setAllCats] = useState(false)
 
-  const cats = params.getAll('cat').filter(c => CATS.some(x => x.k === c))
+  const cats = params.getAll('cat').filter(c => categories.some(x => x.key === c))
   const diets = params.getAll('diet')
   const ages = params.getAll('age')
   const q = params.get('q') ?? ''
@@ -45,17 +52,20 @@ export default function ShopPage() {
       diets.every(d => p.tags.includes(d)) &&
       (!ages.length || ages.includes(String(p.ageYears))) &&
       p.price <= max &&
-      (!q || [p.name, p.ar, p.flavour, p.catName, p.mascot].join(' ').toLowerCase().includes(q.toLowerCase())),
+      (!q || [p.name, p.ar, p.flavour, p.catName, p.catNameAr, p.mascot].join(' ').toLowerCase().includes(q.toLowerCase())),
   ).sort(SORTERS[sort])
 
   const pills = [
-    ...cats.map(c => ({ label: CATS.find(x => x.k === c)!.n, remove: () => toggle('cat', c) })),
+    ...cats.map(c => ({ label: catLabel(c), remove: () => toggle('cat', c) })),
     ...diets.map(d => ({ label: d, remove: () => toggle('diet', d) })),
     ...ages.map(a => ({ label: `${a} year${a === '1' ? '' : 's'} +`, remove: () => toggle('age', a) })),
     ...(q ? [{ label: `“${q}”`, remove: () => update(p => p.delete('q')) }] : []),
     ...(max < MAX ? [{ label: `Up to AED ${max}`, remove: () => update(p => p.delete('max')) }] : []),
   ]
-  const title = cats.length === 1 ? CATS.find(x => x.k === cats[0])!.n : q ? 'Search results' : t('all_snacks')
+  // A ticked category stays in view even when it is past the first five.
+  const shownCats = allCats ? categories : categories.filter((c, i) => i < CATS_SHOWN || cats.includes(c.key))
+  const hiddenCats = categories.length - shownCats.length
+  const title = cats.length === 1 ? catLabel(cats[0]) : q ? 'Search results' : t('all_snacks')
 
   return (
     <>
@@ -67,12 +77,17 @@ export default function ShopPage() {
         <aside className={open ? 'filters open' : 'filters'} aria-label="Filters">
           <div>
             <h4>Snack type</h4>
-            {CATS.map(c => (
-              <label key={c.k}>
-                <input type="checkbox" checked={cats.includes(c.k)} onChange={() => toggle('cat', c.k)} /> {c.n}
-                <span className="n">{products.filter(p => p.cat === c.k).length}</span>
+            {shownCats.map(c => (
+              <label key={c.key}>
+                <input type="checkbox" checked={cats.includes(c.key)} onChange={() => toggle('cat', c.key)} /> {categoryName(c)}
+                <span className="n">{products.filter(p => p.cat === c.key).length}</span>
               </label>
             ))}
+            {categories.length > CATS_SHOWN && (hiddenCats > 0 || allCats) && (
+              <button type="button" className="more" aria-expanded={allCats} onClick={() => setAllCats(v => !v)}>
+                {allCats ? 'Show less' : `+ ${hiddenCats} more`}
+              </button>
+            )}
           </div>
           <div>
             <h4>Good to know</h4>

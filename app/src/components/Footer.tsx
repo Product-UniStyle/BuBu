@@ -1,10 +1,12 @@
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../context/LanguageContext'
+import { useProducts } from '../context/ProductsContext'
 import { useToast } from './Toast'
 
 export default function Footer() {
-  const { t } = useLanguage()
+  const { t, categoryName } = useLanguage()
+  const { categories } = useProducts()
   const toast = useToast()
   const join = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -32,9 +34,9 @@ export default function Footer() {
           <div>
             <h4>{t('f_shop')}</h4>
             <ul>
-              <li><Link to="/shop?cat=fruit-bites">Fruit Bites</Link></li>
-              <li><Link to="/shop?cat=baked-crackers">Baked Crackers</Link></li>
-              <li><Link to="/shop?cat=fruit-rolls">Fruit Rolls</Link></li>
+              {categories.slice(0, 4).map(c => (
+                <li key={c.key}><Link to={`/shop?cat=${encodeURIComponent(c.key)}`}>{categoryName(c)}</Link></li>
+              ))}
               <li><Link to="/lunchbox">Lunchbox Multipack</Link></li>
               <li><Link to="/shop">{t('all_snacks')}</Link></li>
             </ul>

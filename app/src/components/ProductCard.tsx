@@ -6,7 +6,7 @@ import { aed } from '../lib/pricing'
 import { useShopActions } from './useShopActions'
 
 export default function ProductCard({ product: p }: { product: Product }) {
-  const { lang, t, productName } = useLanguage()
+  const { lang, t, productName, categoryOf } = useLanguage()
   const { wish, add, save } = useShopActions()
   const on = wish.includes(p.slug)
 
@@ -20,7 +20,7 @@ export default function ProductCard({ product: p }: { product: Product }) {
         <svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>
       </button>
       <div className="meta">
-        <span className="kind">{p.catName}</span>
+        <span className="kind">{categoryOf(p)}</span>
         <h3><Link to={`/product/${p.slug}`}>{productName(p)}</Link></h3>
         {lang === 'en' && <span className="ar">{p.ar}</span>}
       </div>

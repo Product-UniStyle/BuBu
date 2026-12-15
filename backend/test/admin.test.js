@@ -184,3 +184,34 @@ test('a jpeg keeps a jpg extension even when uploaded as .txt', async () => {
   assert.match(url, /\.jpg$/)
   fs.unlinkSync(path.join(uploadDir, path.basename(url)))
 })
+
+test('the admin product list is paged and every product appears exactly once', async () => {
+  for (const n of [1, 2, 3]) await Product.create(product(`paged-${n}`))
+  const total = await Product.countDocuments()
+  const limit = 2
+  const pages = Math.ceil(total / limit)
+
+  const first = await call(srv.base, `/api/admin/products?page=1&limit=${limit}`, { token })
+  assert.equal(first.status, 200)
+  assert.equal(first.body.total, total)
+  assert.equal(first.body.pages, pages)
+  assert.equal(first.body.page, 1)
+  assert.equal(first.body.items.length, limit)
+
+  const seen = []
+  for (let page = 1; page <= pages; page++) {
+    const res = await call(srv.base, `/api/admin/products?page=${page}&limit=${limit}`, { token })
+    seen.push(...res.body.items.map(p => p._id))
+  }
+  assert.equal(seen.length, total)
+  assert.equal(new Set(seen).size, total)
+
+  const past = await call(srv.base, `/api/admin/products?page=999&limit=${limit}`, { token })
+  assert.equal(past.body.page, pages)
+  assert.ok(past.body.items.length > 0)
+
+  const junk = await call(srv.base, '/api/admin/products?page=abc&limit=-5', { token })
+  assert.equal(junk.status, 200)
+  assert.equal(junk.body.page, 1)
+  assert.equal(junk.body.limit, 20)
+})

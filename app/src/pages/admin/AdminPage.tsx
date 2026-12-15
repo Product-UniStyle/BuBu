@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import './admin.css'
 import { useAdmin } from './AdminContext'
 import AdminLoginPage from './AdminLoginPage'
+import CategoriesTab from './CategoriesTab'
 import CouponsTab from './CouponsTab'
 import InventoryTab from './InventoryTab'
 import OrdersTab from './OrdersTab'
@@ -20,6 +21,7 @@ export default function AdminPage() {
 
   const tabs: [string, string][] = [
     ['products', 'Products'],
+    ['categories', 'Categories'],
     ['inventory', 'Inventory'],
     ['orders', 'Orders'],
     ...(staff.role === 'admin' ? [['coupons', 'Coupons'], ['staff', 'Staff']] as [string, string][] : []),
@@ -51,6 +53,8 @@ export default function AdminPage() {
         <div className="panel"><b>You do not have access to this screen.</b><p className="hint">Ask an admin for the coupons or staff area.</p></div>
       ) : tab === 'products' ? (
         <ProductsTab />
+      ) : tab === 'categories' ? (
+        <CategoriesTab />
       ) : tab === 'inventory' ? (
         <InventoryTab />
       ) : tab === 'orders' ? (

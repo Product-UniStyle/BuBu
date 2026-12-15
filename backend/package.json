@@ -10,6 +10,7 @@
     "start": "node src/server.js",
     "seed": "node src/seed.js",
     "seed:admin": "node src/seed-admin.js",
+    "migrate:categories": "node src/migrate-categories.js",
     "test": "node --test --test-concurrency=1 --test-force-exit \"test/**/*.test.js\""
   },
   "engines": {

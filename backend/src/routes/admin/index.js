@@ -11,6 +11,7 @@ import inventoryRouter from './inventory.js'
 import ordersRouter from './orders.js'
 import couponsRouter from './coupons.js'
 import staffRouter from './staff.js'
+import categoriesRouter from './categories.js'
 
 const router = Router()
 
@@ -38,6 +39,7 @@ router.get('/me', requireStaff(), asyncHandler(async (req, res) => {
 
 // Products, inventory and orders are open to both roles.
 router.use('/products', requireStaff('admin', 'editor'), productsRouter)
+router.use('/categories', requireStaff('admin', 'editor'), categoriesRouter)
 router.use('/inventory', requireStaff('admin', 'editor'), inventoryRouter)
 router.use('/orders', requireStaff('admin', 'editor'), ordersRouter)
 // Coupons and staff management are admin only.

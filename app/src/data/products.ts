@@ -28,12 +28,17 @@ export const IMGS: Record<string, string> = {
   'star.jpg': starImg,
 }
 
-export const CATS = [
-  { k: 'fruit-bites', n: 'Fruit Bites', c: 'var(--berry)', img: 'm-lion.jpg', sub: 'Real fruit, fun shapes' },
-  { k: 'baked-crackers', n: 'Baked Crackers', c: 'var(--sky)', img: 'm-star.jpg', sub: 'Baked, never fried' },
-  { k: 'fruit-rolls', n: 'Fruit Rolls', c: 'var(--lilac)', img: 'm-giraffe.jpg', sub: 'Learn your ABCs' },
-  { k: 'multipacks', n: 'Multipacks', c: 'var(--leaf)', img: 'm-bear.jpg', sub: 'A week of lunchboxes' },
-]
+// Home page category boxes use the colour and picture set on the admin Categories
+// screen. Until one is set, a box takes these, so every box still looks finished.
+const TILE_COLORS = ['var(--berry)', 'var(--sky)', 'var(--lilac)', 'var(--leaf)', 'var(--smile)', '#2f9e8f']
+const MASCOTS = ['m-lion.jpg', 'm-star.jpg', 'm-giraffe.jpg', 'm-bear.jpg', 'm-dino.jpg', 'm-elephant.jpg']
+const STARTER_IMAGES: Record<string, string> = {
+  'fruit-bites': 'm-lion.jpg', 'baked-crackers': 'm-star.jpg', 'fruit-rolls': 'm-giraffe.jpg', multipacks: 'm-bear.jpg',
+}
+
+export const tileColor = (color: string, index: number) => color || TILE_COLORS[index % TILE_COLORS.length]
+export const tileImage = (image: string, key: string, index: number) =>
+  image || IMGS[STARTER_IMAGES[key] ?? MASCOTS[index % MASCOTS.length]]
 
 export const CREW = [
   { n: 'Dino', s: 'Mango fan', img: 'm-dino.jpg', c: '#ffd23f' },

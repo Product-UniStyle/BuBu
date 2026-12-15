@@ -4,7 +4,7 @@ import CloudEdge from '../components/CloudEdge'
 import ProductCard from '../components/ProductCard'
 import { useLanguage } from '../context/LanguageContext'
 import { useProducts } from '../context/ProductsContext'
-import { CATS, CREW, IMGS } from '../data/products'
+import { CREW, IMGS, tileColor, tileImage } from '../data/products'
 import { aed } from '../lib/pricing'
 
 const REASONS = [
@@ -59,8 +59,8 @@ const HERO_SETS = [
 ]
 
 export default function HomePage() {
-  const { t } = useLanguage()
-  const { products, loading, error, reload } = useProducts()
+  const { lang, t, categoryName } = useLanguage()
+  const { products, categories, loading, error, reload } = useProducts()
   const lunchbox = products.find(p => p.slug === 'lunchbox')
   const [heroSet, setHeroSet] = useState(0)
 
@@ -100,11 +100,11 @@ export default function HomePage() {
             <Link className="link" to="/shop">{t('viewall')} →</Link>
           </div>
           <div className="cats">
-            {CATS.map(c => (
-              <Link key={c.k} className="cat" to={`/shop?cat=${c.k}`} style={{ background: c.c }}>
-                <h3>{c.n}</h3>
-                <span>{c.sub}</span>
-                <img src={IMGS[c.img]} alt="" />
+            {categories.map((c, i) => (
+              <Link key={c.key} className="cat" to={`/shop?cat=${encodeURIComponent(c.key)}`} style={{ background: tileColor(c.color, i) }}>
+                <h3>{categoryName(c)}</h3>
+                <span>{(lang === 'ar' && c.subtitle.ar) || c.subtitle.en}</span>
+                <img src={tileImage(c.image, c.key, i)} alt="" />
               </Link>
             ))}
           </div>

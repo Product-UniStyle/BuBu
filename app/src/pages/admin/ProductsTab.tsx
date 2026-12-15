@@ -1,13 +1,20 @@
-import { useCallback, useEffect, useState } from 'react'
-import { ApiError, adminExportCsv, api, fils, type ApiProduct } from '../../lib/api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ApiError, adminExportCsv, api, fils, type ApiProduct, type Paged } from '../../lib/api'
 import { aed } from '../../lib/pricing'
 import { useAdmin } from './AdminContext'
 import CsvUpload from './CsvUpload'
+import Pagination from './Pagination'
 import ProductForm from './ProductForm'
+
+const PAGE_SIZE = 20
 
 export default function ProductsTab() {
   const { token } = useAdmin()
-  const [items, setItems] = useState<ApiProduct[] | null>(null)
+  const [data, setData] = useState<Paged<ApiProduct> | null>(null)
+  const [page, setPage] = useState(1)
+  // Which request the shown list answers; while it differs from the current one, a load is in flight.
+  const [loadedFor, setLoadedFor] = useState('')
+  const sectionRef = useRef<HTMLElement>(null)
   const [editing, setEditing] = useState<ApiProduct | 'new' | null>(null)
   const [showImport, setShowImport] = useState(false)
   const [error, setError] = useState('')
@@ -34,11 +41,23 @@ export default function ProductsTab() {
   useEffect(() => {
     if (!token) return
     let alive = true
-    api.adminProducts(token)
-      .then(data => { if (alive) { setItems(data); setError('') } })
+    const key = `${page}:${tick}`
+    api.adminProducts(token, page, PAGE_SIZE)
+      .then(next => { if (alive) { setData(next); setError('') } })
       .catch(err => { if (alive) setError(err instanceof Error ? err.message : 'Could not load products') })
+      .finally(() => { if (alive) setLoadedFor(key) })
     return () => { alive = false }
-  }, [token, tick])
+  }, [token, page, tick])
+
+  const goToPage = (next: number) => {
+    setPage(next)
+    // The pager sits under the table, so bring the top of the list back into view.
+    const top = sectionRef.current?.getBoundingClientRect().top ?? 0
+    if (top < 0) sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const items = data?.items ?? null
+  const loading = loadedFor !== `${page}:${tick}`
 
   const download = async () => {
     if (!token) return
@@ -56,31 +75,35 @@ export default function ProductsTab() {
   }
 
   return (
-    <section>
+    <section ref={sectionRef}>
       <div className="admin-bar">
         <div>
           <h2 style={{ fontSize: 24 }}>Products</h2>
-          <p className="hint" style={{ margin: 0 }}>{items?.length ?? 0} products, including inactive ones.</p>
+          <p className="hint" style={{ margin: 0 }}>{data?.total ?? 0} products, including inactive ones.</p>
         </div>
         <div className="admin-actions">
           <button className="btn ghost" onClick={download}>Export CSV</button>
-          <button className="btn ghost" onClick={() => setShowImport(s => !s)}>
-            {showImport ? 'Hide import' : 'Import CSV'}
-          </button>
+          <button className="btn ghost" onClick={() => setShowImport(true)}>Import CSV</button>
           <button className="btn primary" onClick={() => setEditing('new')}>New product</button>
         </div>
       </div>
 
       {error && <div className="err" role="alert">{error}</div>}
 
-      {showImport && <CsvUpload onImported={() => { refresh(); setShowImport(false) }} />}
+      {/* The popup stays open after importing so the result can be read; the list behind refreshes. */}
+      {showImport && <CsvUpload onImported={refresh} onClose={() => setShowImport(false)} />}
 
       {editing && (
         <ProductForm
           key={editing === 'new' ? 'new' : editing._id}
           product={editing === 'new' ? null : editing}
           onCancel={() => setEditing(null)}
-          onDone={() => { setEditing(null); refresh() }}
+          onDone={() => {
+            // New products sort last, so open the page they landed on.
+            if (editing === 'new' && data) setPage(Math.ceil((data.total + 1) / PAGE_SIZE))
+            setEditing(null)
+            refresh()
+          }}
         />
       )}
 
@@ -118,7 +141,18 @@ export default function ProductsTab() {
               ))}
             </tbody>
           </table>
+          {items.length === 0 && <p className="hint" style={{ padding: 12 }}>No products yet. Use New product to add one.</p>}
         </div>
+      )}
+      {data && (
+        <Pagination
+          page={data.page}
+          pages={data.pages}
+          total={data.total}
+          limit={data.limit}
+          disabled={loading}
+          onPage={goToPage}
+        />
       )}
     </section>
   )

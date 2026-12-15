@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useEffect, type ReactNode } from 'react'
-import type { Product } from '../lib/api'
+import type { ApiCategory, Product } from '../lib/api'
 import { T, type Lang } from '../data/translations'
 import { useStored } from '../lib/useStored'
 
@@ -9,6 +9,9 @@ type LanguageValue = {
   toggleLang: () => void
   t: (key: string) => string
   productName: (p: Product) => string
+  /** A product's category name in the current language (English when no Arabic name is set). */
+  categoryOf: (p: Product) => string
+  categoryName: (c: ApiCategory) => string
 }
 
 const LanguageContext = createContext<LanguageValue | null>(null)
@@ -26,6 +29,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     toggleLang: () => setLang(l => (l === 'en' ? 'ar' : 'en')),
     t: key => T[lang][key] ?? T.en[key] ?? key,
     productName: p => (lang === 'ar' ? p.ar : p.name),
+    categoryOf: p => (lang === 'ar' && p.catNameAr) || p.catName,
+    categoryName: c => (lang === 'ar' && c.name.ar) || c.name.en,
   }
   return <LanguageContext value={value}>{children}</LanguageContext>
 }

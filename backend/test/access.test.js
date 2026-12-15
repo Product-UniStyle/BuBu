@@ -93,6 +93,25 @@ test('an editor can work products but not admin-only endpoints', async () => {
   assert.equal(refund.status, 403)
 })
 
+test('an editor can delete a product that has no order or stock history', async () => {
+  await StaffUser.create({
+    email: 'editor-delete@test.local',
+    passwordHash: await bcrypt.hash('EditorPass123', 10),
+    name: 'Editor',
+    role: 'editor',
+  })
+  const login = await call(srv.base, '/api/admin/login', {
+    method: 'POST',
+    body: { email: 'editor-delete@test.local', password: 'EditorPass123' },
+  })
+  const token = login.body.token
+
+  const fresh = await Product.create(product('editor-deletes-me'))
+  const res = await call(srv.base, `/api/admin/products/${fresh._id}`, { method: 'DELETE', token })
+  assert.equal(res.status, 204)
+  assert.equal(await Product.exists({ _id: fresh._id }), null)
+})
+
 test('a customer token cannot open admin endpoints', async () => {
   const a = await call(srv.base, '/api/auth/login', {
     method: 'POST',

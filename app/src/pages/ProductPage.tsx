@@ -39,7 +39,7 @@ export default function ProductPage() {
 }
 
 function ProductView({ product: p }: { product: Product }) {
-  const { lang, t, productName } = useLanguage()
+  const { lang, t, productName, categoryOf } = useLanguage()
   const { products } = useProducts()
   const { wish, add, save } = useShopActions()
   const toast = useToast()
@@ -71,7 +71,7 @@ function ProductView({ product: p }: { product: Product }) {
     <>
       <div className="wrap page-title" style={{ paddingBottom: 0 }}>
         <div className="crumbs">
-          <Link to="/">Home</Link> › <Link to="/shop">Shop</Link> › <Link to={`/shop?cat=${p.cat}`}>{p.catName}</Link> › {p.name}
+          <Link to="/">Home</Link> › <Link to="/shop">Shop</Link> › <Link to={`/shop?cat=${encodeURIComponent(p.cat)}`}>{categoryOf(p)}</Link> › {p.name}
         </div>
       </div>
       <div className="wrap pdp">
@@ -86,7 +86,7 @@ function ProductView({ product: p }: { product: Product }) {
           <div className="mainpic" style={{ '--pc': p.color } as CSSProperties}><img src={images[img]} alt={p.name} /></div>
         </div>
         <div className="info">
-          <span className="kind hint" style={{ fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase' }}>{p.catName}</span>
+          <span className="kind hint" style={{ fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase' }}>{categoryOf(p)}</span>
           <h1>{productName(p)}</h1>
           {lang === 'en' && p.ar && <div className="ar">{p.ar}</div>}
           <div className="price">
