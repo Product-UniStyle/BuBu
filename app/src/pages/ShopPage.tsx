@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import ProductCard from '../components/ProductCard'
 import ShopPager from '../components/ShopPager'
@@ -31,6 +31,8 @@ export default function ShopPage() {
   const [open, setOpen] = useState(false)
   const [allCats, setAllCats] = useState(false)
   const resultsRef = useRef<HTMLDivElement>(null)
+  const gridRef = useRef<HTMLDivElement>(null)
+  const [firstRowSize, setFirstRowSize] = useState(1)
 
   const cats = params.getAll('cat').filter(c => categories.some(x => x.key === c))
   const diets = params.getAll('diet')
@@ -65,6 +67,19 @@ export default function ShopPage() {
   const pages = Math.max(1, Math.ceil(list.length / PER_PAGE))
   const page = Math.min(Math.max(1, Math.floor(Number(params.get('page'))) || 1), pages)
   const shown = list.slice((page - 1) * PER_PAGE, page * PER_PAGE)
+  const showProducts = !loading && !error && shown.length > 0
+
+  useLayoutEffect(() => {
+    const grid = gridRef.current
+    if (!showProducts || !grid) return
+
+    const observer = new ResizeObserver(() => {
+      setFirstRowSize(getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length)
+    })
+    observer.observe(grid)
+    return () => observer.disconnect()
+  }, [showProducts])
+
   const from = list.length ? (page - 1) * PER_PAGE + 1 : 0
   // Each page is its own history entry, so Back returns to the page before.
   const goToPage = (n: number) => {
@@ -161,9 +176,18 @@ export default function ShopPage() {
               <button className="btn ghost" onClick={reload}>Try again</button>
             </div>
           )}
-          {!loading && !error && list.length > 0 && (
+          {showProducts && (
             <>
-              <div className="grid">{shown.map(p => <ProductCard key={p.slug} product={p} />)}</div>
+              <div ref={gridRef} className="grid">
+                {shown.map((p, index) => (
+                  <ProductCard
+                    key={p.slug}
+                    product={p}
+                    loading={index < firstRowSize ? 'eager' : 'lazy'}
+                    fetchPriority={index === 0 ? 'high' : undefined}
+                  />
+                ))}
+              </div>
               <ShopPager page={page} pages={pages} onPage={goToPage} />
             </>
           )}

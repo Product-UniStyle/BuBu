@@ -79,11 +79,13 @@ function ProductView({ product: p }: { product: Product }) {
           <div className="thumbs">
             {images.map((src, i) => (
               <button key={src} className={i === img ? 'on' : undefined} onClick={() => setImg(i)} aria-label={`Image ${i + 1}`}>
-                <img src={src} alt="" />
+                <img src={src} alt="" loading="lazy" />
               </button>
             ))}
           </div>
-          <div className="mainpic" style={{ '--pc': p.color } as CSSProperties}><img src={images[img]} alt={p.name} /></div>
+          <div className="mainpic" style={{ '--pc': p.color } as CSSProperties}>
+            <img src={images[img]} alt={p.name} fetchPriority="high" />
+          </div>
         </div>
         <div className="info">
           <span className="kind hint" style={{ fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase' }}>{categoryOf(p)}</span>

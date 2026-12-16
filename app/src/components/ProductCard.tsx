@@ -5,7 +5,11 @@ import type { Product } from '../lib/api'
 import { aed } from '../lib/pricing'
 import { useShopActions } from './useShopActions'
 
-export default function ProductCard({ product: p }: { product: Product }) {
+export default function ProductCard({ product: p, loading = 'lazy', fetchPriority }: {
+  product: Product
+  loading?: 'eager' | 'lazy'
+  fetchPriority?: 'high'
+}) {
   const { lang, t, productName, categoryOf } = useLanguage()
   const { wish, add, save } = useShopActions()
   const on = wish.includes(p.slug)
@@ -13,7 +17,7 @@ export default function ProductCard({ product: p }: { product: Product }) {
   return (
     <article className="card">
       <Link className="pic" to={`/product/${p.slug}`} style={{ '--pc': p.color } as CSSProperties}>
-        <img loading="lazy" src={p.img} alt={`${p.name} pouch`} />
+        <img loading={loading} fetchPriority={fetchPriority} src={p.img} alt={`${p.name} pouch`} />
       </Link>
       {p.was && <span className="tag">Save {Math.round((1 - p.price / p.was) * 100)}%</span>}
       <button className={on ? 'heart on' : 'heart'} onClick={() => save(p.slug)} aria-label={`${on ? 'Remove from' : 'Save to'} wishlist`} aria-pressed={on}>
