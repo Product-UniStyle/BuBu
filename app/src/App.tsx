@@ -4,6 +4,7 @@ import Footer from './components/Footer'
 import Header from './components/Header'
 import { ToastProvider } from './components/Toast'
 import { useProducts } from './context/ProductsContext'
+import { updateSeo } from './lib/seo'
 import AboutPage from './pages/AboutPage'
 import AccountPage from './pages/AccountPage'
 import CartPage from './pages/CartPage'
@@ -27,8 +28,7 @@ function PageEffects() {
   useEffect(() => {
     window.scrollTo(0, 0)
     const slug = pathname.startsWith('/product/') ? pathname.replace('/product/', '') : ''
-    const product = products.find(p => p.slug === slug)
-    document.title = (product ? product.name + ' · ' : '') + 'BUBU Snacks'
+    updateSeo(pathname, products.find(p => p.slug === slug))
   }, [pathname, products])
   return null
 }
